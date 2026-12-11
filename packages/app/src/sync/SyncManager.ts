@@ -1,0 +1,117 @@
+import {
+  FolderRemoteStore,
+  syncDocument,
+  type FolderAdapter,
+  type GlimmarkDoc,
+  type LocalStore,
+} from "@glimmark/core";
+
+export type SyncStatus =
+  | { kind: "off" }
+  | { kind: "needs-permission" }
+  | { kind: "idle"; lastSynced?: number }
+  | { kind: "syncing"; lastSynced?: number }
+  | { kind: "error"; message: string; lastSynced?: number };
+
+type Listener = () => void;
+
+/**
+ * Keeps local highlights and the sync folder in step.
+ *
+ * Calls are queued one at a time so two syncs never overlap, and every sync is safe to repeat.
+ * Documents changed by another device are announced through `onDocUpdated`, so an open reader
+ * can pick them up.
+ */
+export class SyncManager {
+  private remote?: FolderRemoteStore;
+  private status: SyncStatus = { kind: "off" };
+  private lastSynced?: number;
+  private queue: Promise<void> = Promise.resolve();
+  private readonly statusListeners = new Set<Listener>();
+  private readonly docListeners = new Set<(doc: GlimmarkDoc) => void>();
+
+  constructor(
+    private readonly local: LocalStore,
+    private readonly deviceId: string,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** `folder` undefined means sync is off, or waiting for the user to grant access again. */
+  setFolder(folder: FolderAdapter | undefined, waitingForPermission = false): void {
+    this.remote = folder ? new FolderRemoteStore(folder, this.deviceId) : undefined;
+    this.lastSynced = undefined;
+    this.setStatus(
+      folder ? { kind: "idle" } : { kind: waitingForPermission ? "needs-permission" : "off" },
+    );
+  }
+
+  getStatus = (): SyncStatus => this.status;
+
+  subscribe = (listener: Listener): (() => void) => {
+    this.statusListeners.add(listener);
+    return () => this.statusListeners.delete(listener);
+  };
+
+  onDocUpdated(listener: (doc: GlimmarkDoc) => void): () => void {
+    this.docListeners.add(listener);
+    return () => this.docListeners.delete(listener);
+  }
+
+  syncDoc(fingerprint: string): Promise<void> {
+    return this.run([fingerprint]);
+  }
+
+  async syncAll(): Promise<void> {
+    return this.run(await this.local.list());
+  }
+
+  private run(fingerprints: string[]): Promise<void> {
+    const task = this.queue.then(() => this.syncMany(fingerprints));
+    this.queue = task.catch(() => undefined);
+    return task;
+  }
+
+  private async syncMany(fingerprints: string[]): Promise<void> {
+    const remote = this.remote;
+    if (!remote) return;
+
+    this.setStatus({ kind: "syncing", lastSynced: this.lastSynced });
+    let failed: unknown;
+    let failures = 0;
+    for (const fingerprint of fingerprints) {
+      try {
+        const { doc, result } = await syncDocument(fingerprint, this.local, remote);
+        if (result === "pulled" || result === "merged") this.docListeners.forEach((l) => l(doc));
+      } catch (error) {
+        failures++;
+        failed ??= error;
+      }
+    }
+
+    // The folder may have been changed or removed while we were syncing.
+    if (this.remote !== remote) return;
+    if (failures === 0) {
+      this.lastSynced = this.now();
+      this.setStatus({ kind: "idle", lastSynced: this.lastSynced });
+    } else {
+      this.setStatus({
+        kind: "error",
+        message: describeError(failed),
+        lastSynced: this.lastSynced,
+      });
+    }
+  }
+
+  private setStatus(status: SyncStatus): void {
+    this.status = status;
+    this.statusListeners.forEach((l) => l());
+  }
+}
+
+function describeError(error: unknown): string {
+  const name = (error as { name?: string } | undefined)?.name;
+  if (name === "NotAllowedError" || name === "SecurityError")
+    return "Glimmark lost access to the folder.";
+  if (name === "NotFoundError") return "The sync folder can't be found.";
+  return "Can't reach the sync folder.";
+}

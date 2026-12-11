@@ -5,10 +5,15 @@ export interface PickedPdf {
   data: Uint8Array;
 }
 
-export interface PickedFolder {
+/** A sync folder the user chose, possibly restored from an earlier session. */
+export interface SyncFolder {
   /** Display name of the folder, e.g. "Glimmark". */
   name: string;
   folder: FolderAdapter;
+  /** `needs-permission` after a restart: the browser wants a click before it allows access again. */
+  state(): Promise<"ready" | "needs-permission">;
+  /** Must be called from a click or tap. Resolves true when access is granted. */
+  requestAccess(): Promise<boolean>;
 }
 
 /**
@@ -19,8 +24,10 @@ export interface PickedFolder {
 export interface PlatformAdapter {
   platform: "web" | "android" | "windows";
   pickPdf(): Promise<PickedPdf | undefined>;
-  /** Undefined when the host cannot pick folders (e.g. Firefox, Safari). */
-  pickSyncFolder?(): Promise<PickedFolder | undefined>;
+  /** Folder support is optional: undefined when the host cannot pick folders (e.g. Firefox, Safari). */
+  pickSyncFolder?(): Promise<SyncFolder | undefined>;
+  restoreSyncFolder?(): Promise<SyncFolder | undefined>;
+  forgetSyncFolder?(): Promise<void>;
 }
 
 /** Works in any WebView or browser. Native shells can override with a better picker. */

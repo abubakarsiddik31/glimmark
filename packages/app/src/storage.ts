@@ -28,6 +28,7 @@ export interface Storage {
   getPdf(id: string): Promise<Uint8Array | undefined>;
   putPdf(id: string, data: Uint8Array): Promise<void>;
   getDoc(fingerprint: string): Promise<GlimmarkDoc | undefined>;
+  listDocs(): Promise<string[]>;
   putDoc(doc: GlimmarkDoc): Promise<void>;
 }
 
@@ -61,6 +62,9 @@ class IdbStorage implements Storage {
   }
   getDoc(fingerprint: string) {
     return this.db.get("docs", fingerprint);
+  }
+  async listDocs() {
+    return (await this.db.getAllKeys("docs")) as string[];
   }
   async putDoc(doc: GlimmarkDoc) {
     await this.db.put("docs", doc, doc.fingerprint);

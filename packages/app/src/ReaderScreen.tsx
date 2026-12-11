@@ -14,10 +14,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HighlightsPanel } from "./HighlightsPanel";
 import { SelectionToolbar } from "./SelectionToolbar";
 import type { Storage, LibraryEntry } from "./storage";
+import type { SyncManager } from "./sync/SyncManager";
+import { describeStatus, useSyncStatus } from "./sync/useSyncStatus";
 import { useGlimmarkDoc } from "./useGlimmarkDoc";
 
 interface Props {
   storage: Storage;
+  manager: SyncManager;
   deviceId: string;
   entry: LibraryEntry;
   pdf: LoadedPdf;
@@ -34,8 +37,42 @@ const COLOR_KEYS: Record<string, HighlightColor> = {
   "5": "orange",
 };
 
-export function ReaderScreen({ storage, deviceId, entry, pdf, folderName, onBack, onPage }: Props) {
-  const { doc, update } = useGlimmarkDoc(storage, pdf.fingerprint, entry.name);
+export function ReaderScreen({
+  storage,
+  manager,
+  deviceId,
+  entry,
+  pdf,
+  folderName,
+  onBack,
+  onPage,
+}: Props) {
+  const { doc, update, adopt, flush } = useGlimmarkDoc(storage, pdf.fingerprint, entry.name);
+  const status = useSyncStatus(manager);
+  const docReady = !!doc;
+  const fingerprint = pdf.fingerprint;
+
+  // Highlights that arrive from another device while this one is open.
+  useEffect(
+    () =>
+      manager.onDocUpdated((incoming) => {
+        if (incoming.fingerprint === fingerprint) adopt(incoming);
+      }),
+    [manager, adopt, fingerprint],
+  );
+
+  // Sync when the document opens, and a few seconds after the last change.
+  useEffect(() => {
+    if (docReady) void manager.syncDoc(fingerprint);
+  }, [docReady, manager, fingerprint]);
+  useEffect(() => {
+    if (!doc) return;
+    const timer = setTimeout(() => {
+      flush();
+      void manager.syncDoc(fingerprint);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [doc, flush, manager, fingerprint]);
   const [scale, setScale] = useState<number>();
   const [page, setPage] = useState(entry.page);
   const [goTo, setGoTo] = useState<{ page: number; nonce: number }>();
@@ -261,8 +298,17 @@ export function ReaderScreen({ storage, deviceId, entry, pdf, folderName, onBack
         <span className="gm-pageno" aria-live="polite">
           {page} / {pdf.numPages}
         </span>
-        <span className="gm-chip">
-          {folderName ? `Folder: ${folderName}` : "Saved on this device"}
+        <span
+          className="gm-chip"
+          data-tone={
+            status.kind === "error" || status.kind === "needs-permission"
+              ? "warn"
+              : status.kind === "idle" && status.lastSynced
+                ? "ok"
+                : undefined
+          }
+        >
+          {describeStatus(status, folderName)}
         </span>
       </div>
     </div>

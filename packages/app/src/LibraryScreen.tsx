@@ -1,5 +1,7 @@
-import { BookOpen, FolderSync, Plus, Trash2 } from "lucide-react";
+import { BookOpen, FolderSync, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { LibraryEntry } from "./storage";
+import type { SyncStatus } from "./sync/SyncManager";
+import { describeStatus } from "./sync/useSyncStatus";
 
 const COVERS = [
   "var(--hl-yellow)",
@@ -18,21 +20,27 @@ function coverFor(id: string): string {
 interface Props {
   entries: LibraryEntry[];
   folderName?: string;
+  status: SyncStatus;
   canPickFolder: boolean;
   onAdd(): void;
   onOpen(entry: LibraryEntry): void;
   onRemove(entry: LibraryEntry): void;
   onPickFolder(): void;
+  onReconnect(): void;
+  onSyncNow(): void;
 }
 
 export function LibraryScreen({
   entries,
   folderName,
+  status,
   canPickFolder,
   onAdd,
   onOpen,
   onRemove,
   onPickFolder,
+  onReconnect,
+  onSyncNow,
 }: Props) {
   const latest = [...entries].sort((a, b) => b.openedAt - a.openedAt);
 
@@ -54,14 +62,34 @@ export function LibraryScreen({
           <section className="gm-folder" aria-label="Sync folder">
             <FolderSync size={22} strokeWidth={1.75} aria-hidden="true" />
             <div className="gm-folder-text">
-              <strong>{folderName ? folderName : "Sync folder"}</strong>
-              <span>
-                {folderName
-                  ? "Highlights are saved in this folder."
-                  : "Pick a folder in Google Drive and your highlights follow you between devices."}
+              <strong>
+                {status.kind === "needs-permission"
+                  ? `Reconnect ${folderName}`
+                  : folderName || "Sync folder"}
+              </strong>
+              <span data-tone={status.kind === "error" ? "warn" : undefined}>
+                {!folderName
+                  ? "Pick a folder in Google Drive and your highlights follow you between devices."
+                  : status.kind === "needs-permission"
+                    ? "Allow access to keep syncing."
+                    : describeStatus(status, folderName)}
               </span>
             </div>
-            <button onClick={onPickFolder}>{folderName ? "Change" : "Choose folder"}</button>
+            {status.kind === "needs-permission" ? (
+              <button className="gm-primary" onClick={onReconnect}>
+                Reconnect
+              </button>
+            ) : (
+              <>
+                {folderName && (
+                  <button onClick={onSyncNow} disabled={status.kind === "syncing"}>
+                    <RefreshCw size={18} strokeWidth={1.75} aria-hidden="true" />
+                    Sync now
+                  </button>
+                )}
+                <button onClick={onPickFolder}>{folderName ? "Change" : "Choose folder"}</button>
+              </>
+            )}
           </section>
         )}
 

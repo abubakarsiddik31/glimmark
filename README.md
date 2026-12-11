@@ -23,7 +23,7 @@ Requires Node 22+ and pnpm.
 
 ```powershell
 pnpm install
-pnpm dev          # web app at http://localhost:5173
+pnpm dev          # web app at http://localhost:5173 (add ?test-folder to sync into browser storage)
 pnpm typecheck
 pnpm test
 ```
@@ -40,6 +40,6 @@ Android and Windows shells have their own setup notes: [apps/mobile](apps/mobile
 
 ## Status
 
-M0 (foundations) is done: monorepo, tested merge/sync engine and folder storage, redesigned library and
-reader shell. Next: an Android spike to confirm Drive folders are writable from the file picker, then
-highlighting; see the roadmap.
+The web app reads PDFs, saves highlights and notes on the device, and syncs them through a chosen
+folder (desktop Chrome or Edge). Next: an Android spike to confirm Drive folders are writable from the
+file picker, then the Windows and Android apps; see the roadmap.

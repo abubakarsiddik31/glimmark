@@ -682,3 +682,7 @@ button svg {
   color: var(--on-primary);
   text-decoration: underline;
 }
+
+.gm-folder-text span[data-tone="warn"] {
+  color: var(--warn);
+}

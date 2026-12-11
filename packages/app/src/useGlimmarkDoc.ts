@@ -1,4 +1,4 @@
-import { emptyDoc, type GlimmarkDoc } from "@glimmark/core";
+import { docsEqual, emptyDoc, mergeDocs, type GlimmarkDoc } from "@glimmark/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Storage } from "./storage";
 
@@ -54,5 +54,21 @@ export function useGlimmarkDoc(storage: Storage, fingerprint: string, title?: st
     [flush],
   );
 
-  return { doc, update };
+  /** Fold in a copy changed elsewhere (another device). Never loses edits made since. */
+  const adopt = useCallback(
+    (incoming: GlimmarkDoc) => {
+      const current = latest.current;
+      if (!current || incoming.fingerprint !== current.fingerprint) return;
+      const merged = mergeDocs(current, incoming);
+      if (docsEqual(merged, current)) return;
+      latest.current = merged;
+      dirty.current = true;
+      setDoc(merged);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(flush, 250);
+    },
+    [flush],
+  );
+
+  return { doc, update, adopt, flush };
 }
