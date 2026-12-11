@@ -9,24 +9,51 @@ and inspired by Readwise Reader and Apple Books.
 
 Warm paper, ink-colored UI, marker-colored highlights. The page is the interface; chrome hides while reading.
 
+## Edge PDF viewer parity
+
+The reader follows the toolbar of Microsoft Edge's built-in PDF viewer.
+
+| Edge feature                                 | Glimmark    | Notes                                                           |
+| -------------------------------------------- | ----------- | --------------------------------------------------------------- |
+| Table of contents                            | Done        | Left sidebar, Contents tab                                      |
+| Page thumbnails                              | Done        | Left sidebar, Pages tab                                         |
+| Page number box and total                    | Done        | `Ctrl G` focuses it                                             |
+| Zoom out / in, percent menu                  | Done        | Presets 50–400 %, `Ctrl +/−/0`, `Ctrl`+wheel, pinch             |
+| Fit to width / fit to page                   | Done        | Default is fit to width, remembered                             |
+| Rotate                                       | Done        | `Ctrl [` and `Ctrl ]`; highlights turn with the page            |
+| Page view: one page / two pages / cover page | Done        | Remembered                                                      |
+| Find in document, match case                 | Done        | `Ctrl F`; all matches marked, current one emphasised            |
+| Highlight (color menu)                       | Done        | Select text; marks as soon as you release                       |
+| Draw (color, thickness)                      | Done        | Pen on the page, stored as strokes that sync                    |
+| Add text (color, size)                       | Done        | Click the page; drag to move; click to edit                     |
+| Erase                                        | Done        | Click or drag over any mark                                     |
+| Read aloud (voice, speed)                    | Done        | Browser speech voices; follows page by page                     |
+| Save, Save as                                | Done        | Writes highlights and drawings into a copy of the PDF; `Ctrl S` |
+| Print                                        | Done        | Prints the copy with marks; `Ctrl P`                            |
+| Full screen                                  | Done        | Focus mode hides the bars                                       |
+| Underline, strikethrough                     | Extra       | On the selection toolbar                                        |
+| Notes on highlights, margin list             | Extra       | Highlights panel                                                |
+| Ask Copilot                                  | Not planned | Needs an AI service and account                                 |
+| Forms and signatures                         | Later       | Fill form fields, sign                                          |
+
 ## Screens
 
-| #   | Screen            | Platforms                                          | Key elements                                                                                                                                  |
-| --- | ----------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Library           | all                                                | Sync-folder card, "Recent" grid with cover, progress bar and page, "Add PDF"; empty state invites adding a first PDF                          |
-| 2   | Reader            | all                                                | Page fills the screen; top bar (back, title, zoom) and bottom bar (page slider, folder/sync chip) hide after a moment and toggle on tap/click |
-| 3   | Selection toolbar | all                                                | Floating, five marker colors, note, copy, delete (M2)                                                                                         |
-| 4   | Highlights        | phone: bottom sheet · ≥ 960 px: right margin panel | List by page with serif quote, color filter, tap to jump, note editing (M2)                                                                   |
-| 5   | Sync folder setup | all                                                | One screen: what a sync folder is, "Choose folder", status and last change per device                                                         |
-| 6   | Search            | all                                                | In document; later across all highlights                                                                                                      |
-| 7   | Export            | all                                                | Annotated PDF, Markdown, CSV, JSON                                                                                                            |
-| 8   | Settings          | all                                                | Theme, default color, cache size, delete Glimmark files                                                                                       |
+| #   | Screen            | Platforms                                          | Key elements                                                                                                                                                              |
+| --- | ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Library           | all                                                | Sync-folder card, "Recent" grid with cover, progress bar and page, "Add PDF"; empty state invites adding a first PDF                                                      |
+| 2   | Reader            | all                                                | Edge-style toolbar (always visible; focus mode hides it), tool options row, find bar, contents/pages sidebar, highlights panel, bottom bar with page slider and sync chip |
+| 3   | Selection toolbar | all                                                | Floating, five marker colors, note, copy, delete (M2)                                                                                                                     |
+| 4   | Highlights        | phone: bottom sheet · ≥ 960 px: right margin panel | List by page with serif quote, color filter, tap to jump, note editing (M2)                                                                                               |
+| 5   | Sync folder setup | all                                                | One screen: what a sync folder is, "Choose folder", status and last change per device                                                                                     |
+| 6   | Search            | all                                                | In document; later across all highlights                                                                                                                                  |
+| 7   | Export            | all                                                | Annotated PDF, Markdown, CSV, JSON                                                                                                                                        |
+| 8   | Settings          | all                                                | Theme, default color, cache size, delete Glimmark files                                                                                                                   |
 
 Screens 1, 2 and the folder card of 5 are implemented in `packages/app`.
 
 ## Key interactions
 
-- **Reading:** click/tap the page toggles the bars. Keys: `←/→` or `PgUp/PgDn` page, `+/−` zoom, `Esc` back.
+- **Reading:** the toolbar stays visible; focus mode (full screen) hides it and any click on the page brings it back. Keys: `←/→`, `PgUp/PgDn`, `Home/End` pages; `Ctrl` + `F` find, `+`/`−`/`0` zoom, `[`/`]` rotate, `G` go to page, `S` save, `P` print; `Esc` closes find, leaves a tool, or goes back.
 - **Create highlight (touch):** long-press a word → drag handles → toolbar above the selection → tap a color. Last color is remembered.
 - **Create highlight (mouse):** select text → toolbar appears; keys `1`–`5` pick a color, `N` adds a note.
 - **Change or delete:** tap a highlight → same toolbar with the active color ringed. Delete shows an Undo snackbar.

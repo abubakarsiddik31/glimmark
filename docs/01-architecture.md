@@ -67,10 +67,14 @@ independent of zoom, DPI and device.
 ```ts
 Annotation {
   id: string            // UUID v4, generated client-side
-  kind: 'highlight' | 'underline' | 'strike'
+  kind: 'highlight' | 'underline' | 'strike' | 'ink' | 'text'
   page: number          // 1-based
   rects: { x, y, w, h }[]   // normalized, one per text line
-  color: 'yellow' | 'green' | 'blue' | 'pink' | 'orange'
+  color: string         // marker name (yellow, green, blue, pink, orange) or a #hex color
+  paths?: Point[][]     // ink: one polyline per stroke (normalized)
+  strokeWidth?: number  // ink: fraction of page width
+  text?: string         // text box content
+  fontSize?: number     // text box: fraction of page height
   quote: string         // selected text, for display, search and re-anchoring
   prefix?: string; suffix?: string   // ~32 chars of context for re-anchoring
   note?: string
@@ -149,6 +153,15 @@ sharing and account security. Optional end-to-end encryption of the JSON files i
 Write highlights into the PDF as standard annotations and save the PDF back through the file picker
 (the way Xodo works). Highlights then appear in any PDF app, but two devices editing one file can
 conflict, so merging gets harder. Decide after spike M0.5.
+
+## Rotation and saving
+
+All coordinates are stored in the page's own orientation, so turning the page only changes how they
+are drawn (`rotateRect`, `rotatePoint`) and highlights stay correct at any rotation.
+
+Saving writes a copy of the PDF with `pdf-lib` (`exportAnnotatedPdf`): highlights, underlines,
+strike-throughs and drawings become standard PDF annotations other apps can read; text boxes are drawn
+onto the page. The original file is never changed. Print uses the same copy.
 
 ## Export
 

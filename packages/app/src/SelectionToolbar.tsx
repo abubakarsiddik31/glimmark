@@ -1,6 +1,6 @@
-import { HIGHLIGHT_COLORS, type HighlightColor } from "@glimmark/core";
-import { Copy } from "lucide-react";
+import { HIGHLIGHT_COLORS, type AnnotationKind, type HighlightColor } from "@glimmark/core";
 import type { SelectionInfo } from "@glimmark/viewer";
+import { Copy, Strikethrough, Underline } from "lucide-react";
 
 const LABEL: Record<HighlightColor, string> = {
   yellow: "Yellow",
@@ -12,18 +12,21 @@ const LABEL: Record<HighlightColor, string> = {
 
 interface Props {
   selection: SelectionInfo;
-  onColor(color: HighlightColor): void;
+  /** The color used by underline and strikethrough. */
+  color: HighlightColor;
+  onMark(kind: AnnotationKind, color: HighlightColor): void;
   onCopy(): void;
 }
 
-const WIDTH = 288;
+const WIDTH = 372;
 const HEIGHT = 52;
 
 /** Floating toolbar shown above (or below) the current text selection. */
-export function SelectionToolbar({ selection, onColor, onCopy }: Props) {
+export function SelectionToolbar({ selection, color, onMark, onCopy }: Props) {
   const { anchor } = selection;
   const centre = anchor.left + anchor.width / 2;
-  const left = Math.min(Math.max(centre - WIDTH / 2, 8), window.innerWidth - WIDTH - 8);
+  const width = Math.min(WIDTH, window.innerWidth - 16);
+  const left = Math.min(Math.max(centre - width / 2, 8), window.innerWidth - width - 8);
   const above = anchor.top - HEIGHT - 8;
   const top = above >= 56 ? above : anchor.top + anchor.height + 12;
 
@@ -31,24 +34,40 @@ export function SelectionToolbar({ selection, onColor, onCopy }: Props) {
     <div
       className="gm-toolbar"
       role="toolbar"
-      aria-label="Highlight selection"
-      style={{ left, top, width: WIDTH }}
+      aria-label="Mark selection"
+      style={{ left, top, width }}
       // Keep the text selected while pressing toolbar buttons.
       onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      {HIGHLIGHT_COLORS.map((color, i) => (
+      {HIGHLIGHT_COLORS.map((c, i) => (
         <button
-          key={color}
+          key={c}
           className="gm-swatch"
-          onClick={() => onColor(color)}
-          aria-label={`Highlight ${LABEL[color]} (${i + 1})`}
-          title={`${LABEL[color]} (${i + 1})`}
+          onClick={() => onMark("highlight", c)}
+          aria-label={`Highlight ${LABEL[c]} (${i + 1})`}
+          title={`${LABEL[c]} (${i + 1})`}
         >
-          <span style={{ background: `var(--hl-${color})` }} />
+          <span style={{ background: `var(--hl-${c})` }} />
         </button>
       ))}
       <span className="gm-toolbar-sep" aria-hidden="true" />
+      <button
+        className="gm-swatch gm-toolbar-icon"
+        onClick={() => onMark("underline", color)}
+        aria-label="Underline"
+        title="Underline"
+      >
+        <Underline size={18} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      <button
+        className="gm-swatch gm-toolbar-icon"
+        onClick={() => onMark("strike", color)}
+        aria-label="Strikethrough"
+        title="Strikethrough"
+      >
+        <Strikethrough size={18} strokeWidth={1.75} aria-hidden="true" />
+      </button>
       <button className="gm-swatch gm-toolbar-icon" onClick={onCopy} aria-label="Copy text">
         <Copy size={18} strokeWidth={1.75} aria-hidden="true" />
       </button>

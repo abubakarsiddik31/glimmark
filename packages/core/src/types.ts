@@ -6,7 +6,13 @@ export interface Rect {
   h: number;
 }
 
-export type AnnotationKind = "highlight" | "underline" | "strike";
+/** A point on a page, as fractions (0..1) of its width and height at rotation 0. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export type AnnotationKind = "highlight" | "underline" | "strike" | "ink" | "text";
 export type HighlightColor = "yellow" | "green" | "blue" | "pink" | "orange";
 
 export interface Annotation {
@@ -15,11 +21,20 @@ export interface Annotation {
   kind: AnnotationKind;
   /** 1-based page number. */
   page: number;
-  /** One rect per text line. */
+  /** One rect per text line. For `ink` and `text` this is the bounding box (one rect). */
   rects: Rect[];
-  color: HighlightColor;
-  /** Selected text, used for display, search and re-anchoring. */
+  /** A marker name (see HighlightColor) or a CSS hex color such as `#d92d20`. */
+  color: string;
+  /** Selected text, used for display, search and re-anchoring. For `text` it mirrors `text`. */
   quote: string;
+  /** `ink`: one polyline per stroke. */
+  paths?: Point[][];
+  /** `ink`: line width as a fraction of the page width. */
+  strokeWidth?: number;
+  /** `text`: the words in the box. */
+  text?: string;
+  /** `text`: font size as a fraction of the page height. */
+  fontSize?: number;
   prefix?: string;
   suffix?: string;
   note?: string;

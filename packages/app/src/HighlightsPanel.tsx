@@ -1,4 +1,4 @@
-import { HIGHLIGHT_COLORS, type Annotation, type HighlightColor } from "@glimmark/core";
+import { HIGHLIGHT_COLORS, colorToCss, type Annotation, type HighlightColor } from "@glimmark/core";
 import { Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -77,11 +77,11 @@ function HighlightItem({ annotation: a, active, onSelect, onNote, onColor, onDel
       ref={ref}
       className="gm-hl-item"
       data-active={active}
-      style={{ ["--c" as string]: `var(--hl-${a.color})` }}
+      style={{ ["--c" as string]: colorToCss(a.color) }}
     >
       <button className="gm-hl-quote" onClick={onSelect}>
         <span className="gm-hl-page">Page {a.page}</span>
-        <q>{a.quote}</q>
+        <q>{a.quote || (a.kind === "ink" ? "Drawing" : (a.text ?? ""))}</q>
       </button>
 
       <NoteField
@@ -94,17 +94,18 @@ function HighlightItem({ annotation: a, active, onSelect, onNote, onColor, onDel
       />
 
       <div className="gm-hl-actions">
-        {HIGHLIGHT_COLORS.map((color) => (
-          <button
-            key={color}
-            className="gm-dot"
-            aria-label={`Change to ${color}`}
-            aria-pressed={color === a.color}
-            onClick={() => onColor(color)}
-          >
-            <span style={{ background: `var(--hl-${color})` }} />
-          </button>
-        ))}
+        {(a.kind === "highlight" || a.kind === "underline" || a.kind === "strike") &&
+          HIGHLIGHT_COLORS.map((color) => (
+            <button
+              key={color}
+              className="gm-dot"
+              aria-label={`Change to ${color}`}
+              aria-pressed={color === a.color}
+              onClick={() => onColor(color)}
+            >
+              <span style={{ background: `var(--hl-${color})` }} />
+            </button>
+          ))}
         <span className="gm-spacer" />
         <button className="gm-ghost" onClick={onDelete} aria-label="Delete highlight">
           <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />

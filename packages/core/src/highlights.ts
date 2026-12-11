@@ -3,6 +3,7 @@ import type {
   AnnotationKind,
   GlimmarkDoc,
   HighlightColor,
+  Point,
   ReadingPosition,
   Rect,
 } from "./types";
@@ -88,8 +89,12 @@ export interface NewAnnotation {
   page: number;
   rects: Rect[];
   quote: string;
-  color: HighlightColor;
+  color: string;
   kind?: AnnotationKind;
+  paths?: Point[][];
+  strokeWidth?: number;
+  text?: string;
+  fontSize?: number;
   prefix?: string;
   suffix?: string;
   note?: string;
@@ -116,7 +121,9 @@ export function addAnnotation(
   });
 }
 
-export type AnnotationPatch = Partial<Pick<Annotation, "color" | "note" | "tags" | "kind">>;
+export type AnnotationPatch = Partial<
+  Pick<Annotation, "color" | "note" | "tags" | "kind" | "rects" | "text" | "quote" | "fontSize">
+>;
 
 /** Edit an annotation. Stamps it with this device and time so the edit wins the next merge. */
 export function updateAnnotation(
@@ -179,7 +186,7 @@ export function setReadingPosition(
 /** Highlights as Markdown, grouped by page. Used for export and "copy all". */
 export function highlightsToMarkdown(doc: GlimmarkDoc): string {
   const lines = [`# ${doc.title ?? "Highlights"}`, ""];
-  for (const a of activeAnnotations(doc)) {
+  for (const a of activeAnnotations(doc).filter((x) => x.quote.trim())) {
     lines.push(`> ${a.quote.replace(/\s+/g, " ").trim()}`, `> — p. ${a.page}`);
     if (a.note) lines.push("", a.note);
     lines.push("");

@@ -1,9 +1,9 @@
-import { normalizeRects, type Rect } from "@glimmark/core";
+import { normalizeRects, unrotateRect, type Rect, type Rotation } from "@glimmark/core";
 
 export interface SelectionInfo {
   /** 1-based page the selection starts on. */
   page: number;
-  /** Page-relative line rectangles (0..1). */
+  /** Page-relative line rectangles (0..1), in the page's own orientation. */
   rects: Rect[];
   quote: string;
   /** Bounding box of the selection on screen, for positioning a toolbar. */
@@ -11,7 +11,7 @@ export interface SelectionInfo {
 }
 
 /** Read the user's current text selection as a highlight candidate, or null. */
-export function readSelection(root: HTMLElement): SelectionInfo | null {
+export function readSelection(root: HTMLElement, rotation: Rotation = 0): SelectionInfo | null {
   const sel = document.getSelection();
   if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
 
@@ -35,10 +35,12 @@ export function readSelection(root: HTMLElement): SelectionInfo | null {
       cx <= box.right &&
       cy >= box.top &&
       cy <= box.bottom &&
-      r.height < box.height / 2 // ignore container boxes, keep text runs
+      r.height < box.height / 2 && // ignore container boxes, keep text runs
+      r.width < box.width * 0.995
     );
   });
-  const rects = normalizeRects(inside, box);
+  // Rectangles are measured as displayed; store them in the page's own orientation.
+  const rects = normalizeRects(inside, box).map((r) => unrotateRect(r, rotation));
   if (rects.length === 0) return null;
 
   const bounds = range.getBoundingClientRect();

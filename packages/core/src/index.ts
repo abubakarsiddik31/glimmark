@@ -4,3 +4,6 @@ export * from "./sync";
 export * from "./folder";
 export * from "./folder-fsa";
 export * from "./highlights";
+export * from "./view";
+export * from "./geometry";
+export * from "./exportPdf";

@@ -1,14 +1,29 @@
 .gm-doc {
+  position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--gm-gap, 16px);
-  padding: 72px 16px;
+  padding: var(--gm-pad, 16px);
   outline: none;
   overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+.gm-doc[data-layout="two"] {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: center;
+  align-items: start;
+  justify-items: center;
+}
+
+.gm-doc[data-layout="two"][data-cover="true"] > [data-page="1"] {
+  grid-column: 2;
 }
 
 .gm-page {
@@ -48,15 +63,149 @@
   border-bottom: 2px solid var(--hl);
 }
 
+.gm-hl[data-kind="strike"] {
+  background: linear-gradient(var(--hl), var(--hl)) center / 100% 2px no-repeat;
+}
+
 .gm-hl[data-active="true"] {
   outline: 2px solid var(--accent, #b45309);
   outline-offset: 1px;
+}
+
+.gm-ink-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gm-ink-layer g[data-active="true"] {
+  filter: drop-shadow(0 0 3px var(--accent, #b45309));
 }
 
 .gm-page .textLayer {
   position: absolute;
   inset: 0;
   z-index: 1;
+}
+
+/* Page tools ---------------------------------------------------------- */
+
+.gm-tool-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  touch-action: none;
+}
+
+.gm-tool-layer[data-tool="draw"] {
+  cursor: crosshair;
+}
+
+.gm-tool-layer[data-tool="text"] {
+  cursor: text;
+}
+
+.gm-tool-layer[data-tool="erase"] {
+  cursor: cell;
+}
+
+.gm-doc[data-tool="draw"] .textLayer,
+.gm-doc[data-tool="erase"] .textLayer,
+.gm-doc[data-tool="text"] .textLayer {
+  user-select: none;
+}
+
+.gm-textbox {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.gm-textbox[data-clickable="true"] {
+  pointer-events: auto;
+  cursor: text;
+}
+
+.gm-textbox-inner {
+  transform-origin: top left;
+  line-height: 1.2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: Helvetica, Arial, sans-serif;
+}
+
+.gm-textbox[data-active="true"] .gm-textbox-inner,
+.gm-textbox[data-editing="true"] .gm-textbox-inner {
+  outline: 2px dashed var(--accent, #b45309);
+  outline-offset: 2px;
+}
+
+.gm-textbox textarea {
+  display: block;
+  width: 100%;
+  min-height: 1.2em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  font: inherit;
+  line-height: 1.2;
+}
+
+/* Find in document ----------------------------------------------------- */
+
+::highlight(gm-find) {
+  background-color: rgb(255 213 0 / 0.45);
+  color: transparent;
+}
+
+::highlight(gm-find-active) {
+  background-color: rgb(245 124 0 / 0.65);
+  color: transparent;
+}
+
+/* Page thumbnails ------------------------------------------------------ */
+
+.gm-thumbs {
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  overflow: auto;
+}
+
+.gm-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.gm-thumb[aria-current="page"] {
+  border-color: var(--accent, #b45309);
+}
+
+.gm-thumb-page {
+  display: block;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+
+.gm-thumb-page canvas {
+  display: block;
 }
 
 @media (prefers-color-scheme: dark) {
