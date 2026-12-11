@@ -1,6 +1,6 @@
 # Glimmark — Product Brief
 
-> Highlight a PDF on your phone, see it on your PC. Your highlights live in **your** Google Drive.
+> Highlight a PDF on your phone, see it on your PC. Your highlights live in a folder in **your** Google Drive. No accounts, no API keys, free.
 
 ## Name
 
@@ -11,13 +11,13 @@ Candidates rejected: Driftmark / Marginalia / Inkdrift (taken on npm), Markdrive
 ## Problem
 
 Existing readers either keep annotations inside the PDF (conflicts when two devices edit the same
-file, other apps don't see them), or lock them into a vendor cloud. People who already keep papers,
-books and notes in Google Drive have no simple reader that treats Drive as the sync layer.
+file, other apps don't see them), or lock them into a vendor cloud and an account. People who already
+keep papers, books and notes in Google Drive have no simple, free reader that just uses a Drive folder.
 
 ## Principles
 
-1. **Your Drive is the backend.** No Glimmark server, no account, no analytics.
-2. **Least privilege.** Only `drive.file` + `drive.appdata` scopes. Never read the rest of Drive.
+1. **A folder is the backend.** No Glimmark server, no accounts, no sign-in, no Google API or keys, no analytics. The Google Drive app already on the device does the syncing, so it is free for everyone.
+2. **Least access.** Glimmark touches only the one folder the user picks.
 3. **Never corrupt the PDF.** The original file is never rewritten unless the user exports.
 4. **Offline first.** Everything works with no network; sync is eventually consistent.
 5. **Conflict-free.** Two devices editing offline always merge without asking the user.
@@ -32,18 +32,17 @@ Google Drive and wants highlights and reading position to follow them.
 
 Priority: **P0** = MVP, **P1** = v1.0, **P2** = later.
 
-### 1. Onboarding and account
+### 1. Setup (no account)
 | Feature | Pri |
 |---|---|
-| Sign in with Google (scopes: `drive.file`, `drive.appdata`) | P0 |
-| Use without signing in (local only), sign in later and upload local highlights | P1 |
-| Explain permissions in plain language before the consent screen | P1 |
-| Sign out / revoke access / delete all Glimmark data from Drive | P1 |
+| Pick a sync folder once (e.g. a folder in Google Drive); works with any synced folder | P0 |
+| Plain-language explainer: "Install Google Drive, pick a folder, done" | P0 |
+| Change folder, or delete all Glimmark files from it | P1 |
 
 ### 2. Library
 | Feature | Pri |
 |---|---|
-| Add PDFs: local file, Google Drive picker, "Open with Glimmark" / share-to-app | P0 |
+| Add PDFs: from the device or from the Drive folder via the system file picker, "Open with Glimmark" / share-to-app | P0 |
 | Grid and list view, cover thumbnail, title, last opened, progress ring | P0 |
 | "Continue reading" row (synced across devices) | P0 |
 | Per-document sync badge: synced / syncing / offline-pending / error | P0 |
@@ -86,12 +85,12 @@ Priority: **P0** = MVP, **P1** = v1.0, **P2** = later.
 ### 6. Sync (the core)
 | Feature | Pri |
 |---|---|
-| Automatic background sync on open, on change (debounced), on resume, periodic | P0 |
+| Automatic sync on open, on change (debounced), on resume, periodic; works through the Drive app already installed | P0 |
 | Offline queue, resumes when connection returns | P0 |
 | Deterministic conflict-free merge (per-highlight last-writer-wins + tombstones) | P0 |
 | Highlights follow the PDF by content fingerprint, not by file name or Drive path | P0 |
 | Manual "Sync now", last-synced time, error details | P1 |
-| Recover: restore from Drive file revision history | P2 |
+| Recover: restore from the Drive app's file version history | P2 |
 | Optional end-to-end encryption of annotation data | P2 |
 
 ### 7. Export and interoperability
@@ -112,10 +111,10 @@ Priority: **P0** = MVP, **P1** = v1.0, **P2** = later.
 ### 9. Platform-specific
 | Platform | Features | Pri |
 |---|---|---|
-| Android | Open `.pdf` from any app (intent filter), share sheet, background sync (WorkManager) | P0 |
+| Android | Open `.pdf` from any app (intent filter), share sheet, pick a Drive folder via the system picker, periodic sync | P0 |
 | Android tablet | Two-pane layout, stylus | P1 / P2 |
 | Windows | Set as default `.pdf` handler, drag-and-drop, keyboard shortcuts, multi-window | P1 |
-| Web (PWA) | Installable, works offline, runs anywhere (also covers iOS/macOS/Linux) | P0 |
+| Web (PWA) | Installable, works offline; folder sync on desktop Chromium only | P0 |
 
 ## Non-goals (for now)
 
@@ -124,6 +123,6 @@ iOS-native app (the PWA covers iOS).
 
 ## Success criteria for MVP
 
-- A highlight made on Android appears on Windows within 15 s of both being online.
+- A highlight made on Android appears on Windows as soon as the Drive apps have synced the file (typically under a minute).
 - Two devices highlighting the same PDF offline merge with zero lost highlights.
-- Revoking access in Google Account settings leaves no Glimmark data anywhere except the user's Drive.
+- Glimmark works with no sign-in and no network access of its own; deleting the sync folder removes all Glimmark data.

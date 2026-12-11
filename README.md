@@ -1,7 +1,8 @@
 # Glimmark
 
-Highlight PDFs on your phone, see them on your PC. Highlights, notes and reading position sync
-through **your own Google Drive** — no Glimmark server, no account, no tracking.
+Highlight PDFs on your phone, see them on your PC. Highlights, notes and reading position are saved
+in a **folder you pick in your Google Drive** and synced by the Drive app you already have — no
+Glimmark server, no account, no API keys, no cost.
 
 ## Layout
 
@@ -10,9 +11,10 @@ through **your own Google Drive** — no Glimmark server, no account, no trackin
 | `apps/web` | PWA (reference host, works anywhere) |
 | `apps/mobile` | Android app (Capacitor) |
 | `apps/windows` | Windows app (Tauri 2) |
-| `packages/core` | Data model, conflict-free merge, sync engine, Drive client (pure TypeScript, tested) |
+| `packages/core` | Data model, conflict-free merge, sync engine, folder storage (pure TypeScript, tested) |
 | `packages/viewer` | PDF.js rendering, fingerprinting, highlight overlay |
 | `packages/app` | Shared React UI used by all three apps |
+| `design-system/` | Design tokens and rules |
 | `docs/` | Product brief, architecture, roadmap, design |
 
 ## Quick start
@@ -38,5 +40,6 @@ Android and Windows shells have their own setup notes: [apps/mobile](apps/mobile
 
 ## Status
 
-M0 (foundations) is done: monorepo, tested merge/sync engine, Drive client, single-page PDF viewer.
-Highlighting, Google sign-in and the native shells are next; see the roadmap.
+M0 (foundations) is done: monorepo, tested merge/sync engine and folder storage, redesigned library and
+reader shell. Next: an Android spike to confirm Drive folders are writable from the file picker, then
+highlighting; see the roadmap.

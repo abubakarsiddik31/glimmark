@@ -17,4 +17,4 @@ pnpm --filter @glimmark/mobile android      # builds web assets, syncs, opens An
 ## Status
 
 The Capacitor config and web entry are scaffolded; the `android/` project has not been generated yet.
-M5 adds native Google sign-in, secure token storage, the `.pdf` intent filter and WorkManager sync.
+M5 adds a Storage Access Framework folder adapter (pick a Google Drive folder in the system picker), the `.pdf` intent filter and the share target. No sign-in or API keys are involved. Spike M0.5 verifies that Drive folders are writable first.

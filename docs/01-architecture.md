@@ -9,32 +9,54 @@ glimmark/
 │  ├─ mobile/     Capacitor shell → Android (APK/AAB)
 │  └─ windows/    Tauri 2 shell → Windows installer (MSI/NSIS)
 ├─ packages/
-│  ├─ core/       Pure TypeScript: data model, merge, sync engine, Drive client. No DOM, no React.
+│  ├─ core/       Pure TypeScript: data model, merge, sync engine, folder storage. No React.
 │  ├─ viewer/     PDF.js wrapper: render pages, text layer, highlight overlay, fingerprinting
-│  └─ app/        Shared React UI: library, reader, highlights panel, settings; talks to a PlatformAdapter
-├─ tsconfig.base.json   Shared TypeScript settings
+│  └─ app/        Shared React UI: library, reader, highlights panel; talks to a PlatformAdapter
+├─ design-system/ Design tokens and rules (MASTER.md is the source of truth)
+├─ tsconfig.base.json
 └─ docs/
 ```
 
-All three apps are thin **shells**. Each provides a `PlatformAdapter` (sign-in, file open/pick,
-secure token storage, background hooks) and mounts the shared `<GlimmarkApp />` from `packages/app`.
-This keeps one UI and one sync implementation; platform code is limited to the adapters.
+All three apps are thin **shells**. Each provides a `PlatformAdapter` (open a PDF, pick the sync folder,
+platform hooks) and mounts the shared `<GlimmarkApp />` from `packages/app`. One UI, one sync
+implementation; platform code is limited to the adapters.
 
 Dependency direction: `apps/* → packages/app → packages/viewer, packages/core`; `core` depends on nothing.
 
-## Why this stack
+## No accounts, no API keys, no cost (ADR-001)
 
-| Choice | Reason |
-|---|---|
-| TypeScript everywhere | One language for model, sync, UI; `core` is unit-testable in Node. |
-| React + Vite | Fast, mainstream, great PWA tooling. |
-| PDF.js | Only mature open-source renderer with a real text layer for accurate highlight rects. |
-| Capacitor (Android) | Reuses the web UI in a native shell, gives native intents, file access, plugins. |
-| Tauri 2 (Windows) | ~10 MB installer vs ~150 MB for Electron; uses system WebView2; Rust side for file association and secure token storage. |
-| pnpm + Turborepo | Fast workspaces, cached `build`/`test`/`typecheck` across packages. |
+Glimmark never talks to Google. It reads and writes **plain files in a folder**, and the Google Drive
+apps that users already have do the syncing:
 
-Rejected: React Native (can't reuse PDF.js text layer), Flutter (no good PDF text-selection story),
-Electron (size).
+| Device | How the Drive folder is reached | Setup for the user |
+|---|---|---|
+| Windows | Google Drive for desktop mounts Drive as a drive letter (e.g. `G:\My Drive\Glimmark`) | Install Drive for desktop (free), pick the folder in Glimmark |
+| Android | The Drive app is a *document provider* in Android's file picker (Storage Access Framework) | Pick a Drive folder in the system picker |
+| Web (desktop Chromium) | File System Access API on the Drive-for-desktop folder | Pick the folder |
+
+There is no Google Cloud project, OAuth client, consent screen, token storage or Picker. The same design
+works with any folder-syncing service (Dropbox, OneDrive, Syncthing, a USB stick) because Glimmark only
+needs a folder.
+
+**Consequences, accepted:**
+- Sync latency is whatever the Drive app provides (typically seconds to a few minutes), not instant.
+- Android must be able to write into a Drive folder through the file picker. **This is the first thing to
+  verify (spike M0.5).** Fallback: save highlights inside the PDF file itself (see "Fallback" below).
+- Browsers without the File System Access API (Firefox, Safari, Android Chrome) can read and highlight
+  locally but can't pick a sync folder; use the Android or Windows app for sync.
+
+## Storage abstraction
+
+```ts
+interface FolderAdapter {
+  list(): Promise<string[]>;
+  read(name: string): Promise<string | undefined>;
+  write(name: string, content: string): Promise<void>;
+}
+```
+
+Implementations: `FileSystemAccessFolder` (web and Windows, done), a Storage Access Framework adapter
+(Android, M5), and in-memory fakes for tests.
 
 ## Data model
 
@@ -52,8 +74,8 @@ Annotation {
   prefix?: string; suffix?: string   // ~32 chars of context for re-anchoring
   note?: string
   tags: string[]
-  createdAt: number; updatedAt: number   // ms since epoch
-  deviceId: string      // tie-break + audit
+  createdAt: number; updatedAt: number
+  deviceId: string
   deleted?: boolean     // tombstone
 }
 
@@ -62,107 +84,93 @@ GlimmarkDoc {
   fingerprint: string   // PDF.js document fingerprint (content hash)
   title?: string
   annotations: Record<id, Annotation>
-  readingPosition?: { page, offset, updatedAt, deviceId }
   bookmarks: Record<id, Bookmark>
+  readingPosition?: { page, offset, updatedAt, deviceId }
 }
 ```
 
 The PDF is identified by its **content fingerprint**, so renaming, moving, or re-uploading the same file
 still matches its highlights.
 
-## Where data lives in Google Drive (ADR-001)
+## Files in the sync folder (ADR-002)
 
-- **Annotations** → Drive `appDataFolder`, one JSON file per PDF: `<fingerprint>.glimmark.json`,
-  plus `library.glimmark.json` (library index, reading positions summary).
-- **PDFs** → stay wherever the user keeps them. Opened via the Google Picker (grants per-file
-  access under `drive.file`).
-- Scopes: `drive.file` + `drive.appdata` — both non-sensitive, so no Google security review needed.
+One file **per device per PDF**: `<fingerprint>.<deviceId>.glimmark.json`.
 
-Why `appDataFolder` rather than a sidecar next to the PDF: works regardless of which folder the PDF
-is in, no clutter in the user's Drive, immune to renames/moves, and writable without access to the
-PDF's parent folder (under `drive.file` we often cannot write next to the PDF).
-Trade-off: the files are hidden from the Drive UI (mitigated by Markdown/JSON export and a "storage used" view).
+Why: file-sync services create "conflicted copy" files when two devices write the same file. If every
+device writes only its own file, each file has exactly one writer and conflicts cannot occur. To read a
+document, Glimmark merges every file that starts with `<fingerprint>.`, which is safe because merging is
+commutative, associative and idempotent. Unreadable or half-synced files are skipped and picked up on a
+later sync. Stray conflict copies still merge correctly.
 
-**Open risk to validate in M0:** that `drive.file` access to a PDF granted on one device (via Picker)
-is honoured on another device that uses a different OAuth client ID (web / Android / Windows) in the
-same Google Cloud project. If not, fall back to storing a Drive `fileId` list in the library index and
-re-prompting the Picker once per device.
+PDFs are not copied into the folder; they stay wherever the user keeps them.
 
-## Sync algorithm (ADR-002)
+## Merge and sync algorithm (ADR-003)
 
 Each `GlimmarkDoc` is a state-based CRDT:
 
-- Merge is **per-annotation last-writer-wins** on `(updatedAt, deviceId)`.
-- Deletes are tombstones (`deleted: true`) so a delete beats an older edit and isn't resurrected.
+- **Per-annotation last-writer-wins** on `(updatedAt, deviceId)`.
+- Deletes are tombstones so a delete beats an older edit and isn't resurrected; pruned after 90 days.
 - `readingPosition` is last-writer-wins.
-- `merge(a, b)` is **commutative, associative and idempotent** → order and duplication of syncs never matter.
-  This is covered by property-style tests in `packages/core`.
 
-Per document, `syncDocument()`:
+`syncDocument(fingerprint, local, remote)`:
 
-1. Load local doc, pull remote doc (if any).
-2. `merged = merge(local, remote)`.
-3. Save `merged` locally.
-4. If `merged` differs from remote, push it.
+1. Load the local doc; read and merge all device files from the folder.
+2. `merged = merge(local, remote)`; save locally if it changed.
+3. If `merged` differs from what the folder holds, write this device's file.
 
-Drive has no compare-and-swap on media uploads, so two devices pushing at the same instant can
-overwrite each other. This **self-heals**: the loser still holds its changes locally, its next sync
-sees remote lacks them, merges and pushes again. Tombstones are pruned after 90 days.
+When every device has seen everything, no device writes, so sync goes quiet. Triggers: document open,
+2 s after a local change, app resume, folder change notification where available, every few minutes
+while open, and an Android periodic job.
 
-Triggers: document open, 2 s after a local change (debounced), app resume/foreground, network regained,
-every 5 min while open, Android WorkManager periodic job (15 min).
+## Authentication
 
-## Authentication per platform (ADR-003)
-
-| Platform | Flow | Token storage |
-|---|---|---|
-| Web | Google Identity Services token client (implicit, short-lived access tokens, silent refresh) | memory only |
-| Android | Native Google sign-in plugin → access token for the Drive scopes | Android Keystore (secure storage plugin) |
-| Windows | OAuth 2.0 + PKCE in system browser, loopback redirect `http://127.0.0.1:<port>`; refresh token kept by Rust side | Windows Credential Manager |
-
-No client secret is ever shipped; PKCE is used wherever a refresh token exists.
+None. Whoever can read and write the folder can use the data. Access control is the user's Drive
+sharing and account security. Optional end-to-end encryption of the JSON files is a later feature.
 
 ## Offline and local storage
 
 - IndexedDB (via `idb`) holds: library entries, `GlimmarkDoc`s, cached PDF blobs (LRU, user-set cap),
-  a `dirty` flag per doc, and settings.
-- The service worker (web) caches the app shell. Capacitor/Tauri bundle the app locally.
+  the folder handle, a stable random `deviceId`, and settings.
+- Android and Windows bundle the app locally; the web build uses a service worker for the app shell.
 - Local state is the source of truth for the UI; sync is a background reconciliation.
 
 ## Highlight rendering and anchoring
 
-1. User selects text → map DOM `Range` in PDF.js text layer to per-line rects → normalize.
+1. User selects text → map the DOM `Range` in the PDF.js text layer to per-line rects → normalize.
 2. Store rects + `quote/prefix/suffix`.
-3. Render as an absolutely-positioned overlay above the canvas (SVG), recomputed from normalized rects
-   on zoom. The overlay is independent of the text layer, so highlights show even before text loads.
-4. If a re-uploaded PDF has the same fingerprint, rects are exact. If the fingerprint differs (edited
-   file), `quote+prefix+suffix` are used to attempt fuzzy re-anchoring (P2).
+3. Render as an absolutely-positioned overlay above the canvas, recomputed from normalized rects on
+   zoom. The overlay is independent of the text layer, so highlights show even before text loads.
+4. If a re-saved PDF has the same fingerprint, rects are exact. If the fingerprint differs (edited
+   file), `quote+prefix+suffix` are used to attempt fuzzy re-anchoring (later).
+
+## Fallback if Android can't write to Drive folders
+
+Write highlights into the PDF as standard annotations and save the PDF back through the file picker
+(the way Xodo works). Highlights then appear in any PDF app, but two devices editing one file can
+conflict, so merging gets harder. Decide after spike M0.5.
 
 ## Export
 
-- **Annotated PDF:** write standard `/Highlight` annotations with QuadPoints using `pdf-lib`;
-  only on explicit export, never auto-modifying the user's PDF.
+- **Annotated PDF:** standard `/Highlight` annotations via `pdf-lib`, only on explicit export.
 - **Markdown/CSV/JSON:** generated from `GlimmarkDoc`.
 
 ## Security and privacy
 
-- No backend, no telemetry. Network calls go only to `googleapis.com` / `accounts.google.com`.
-- Strict CSP (no `unsafe-eval`); PDF.js v6 no longer needs eval.
-- Tokens never logged; web tokens stay in memory.
-- "Delete my data" removes everything under `appDataFolder` and revokes the token.
+- No backend, no network calls at all: the app makes no requests except to load itself (web).
+- Strict CSP (no `unsafe-eval`).
+- Only the folder the user picked is accessed.
+- "Delete my data" removes Glimmark's files from the folder.
 
 ## Testing strategy
 
 | Layer | Tool |
 |---|---|
-| `core` merge/sync | Vitest, property-style tests, in-memory fake remote |
-| Drive client | Vitest with mocked `fetch`; manual test against a dev Google project |
+| `core` merge, sync, folder storage | Vitest, convergence tests over many orderings, in-memory fake folder |
 | UI components | Vitest + Testing Library |
-| E2E (web) | Playwright with fake Drive server |
-| Android/Windows | Manual smoke checklist per release + Playwright on the Tauri webview later |
+| E2E (web) | Playwright |
+| Android / Windows | Manual smoke checklist per release |
 
 ## CI/CD
 
-GitHub Actions: `pnpm install` → `turbo typecheck lint test build`. Release workflows:
-web → static hosting (Cloudflare Pages / GitHub Pages), Android → signed AAB artifact,
-Windows → `tauri build` MSI/NSIS artifact.
+GitHub Actions: `pnpm install` → `typecheck`, `test`, web `build`. Release workflows later:
+web → static hosting, Android → signed AAB artifact, Windows → `tauri build` MSI/NSIS artifact.

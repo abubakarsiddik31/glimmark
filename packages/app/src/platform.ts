@@ -1,15 +1,26 @@
+import type { FolderAdapter } from "@glimmark/core";
+
 export interface PickedPdf {
   name: string;
   data: Uint8Array;
 }
 
+export interface PickedFolder {
+  /** Display name of the folder, e.g. "Glimmark". */
+  name: string;
+  folder: FolderAdapter;
+}
+
 /**
  * Everything that differs between hosts. Each app shell (web, Android, Windows) provides one.
- * Later milestones add sign-in, secure token storage and background sync hooks here.
+ * The sync folder is any folder the user picks: a Google Drive for desktop folder on Windows,
+ * a Drive folder chosen through Android's file picker, and so on. No accounts or API keys.
  */
 export interface PlatformAdapter {
   platform: "web" | "android" | "windows";
   pickPdf(): Promise<PickedPdf | undefined>;
+  /** Undefined when the host cannot pick folders (e.g. Firefox, Safari). */
+  pickSyncFolder?(): Promise<PickedFolder | undefined>;
 }
 
 /** Works in any WebView or browser. Native shells can override with a better picker. */
