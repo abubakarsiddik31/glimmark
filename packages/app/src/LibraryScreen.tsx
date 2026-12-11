@@ -1,15 +1,13 @@
-import { BookOpen, FolderSync, Plus } from "lucide-react";
-import type { LoadedPdf } from "@glimmark/viewer";
+import { BookOpen, FolderSync, Plus, Trash2 } from "lucide-react";
+import type { LibraryEntry } from "./storage";
 
-export interface LibraryItem {
-  id: string;
-  name: string;
-  pdf: LoadedPdf;
-  page: number;
-  openedAt: number;
-}
-
-const COVERS = ["var(--hl-yellow)", "var(--hl-blue)", "var(--hl-pink)", "var(--hl-green)", "var(--hl-orange)"];
+const COVERS = [
+  "var(--hl-yellow)",
+  "var(--hl-blue)",
+  "var(--hl-pink)",
+  "var(--hl-green)",
+  "var(--hl-orange)",
+];
 
 function coverFor(id: string): string {
   let h = 0;
@@ -18,16 +16,25 @@ function coverFor(id: string): string {
 }
 
 interface Props {
-  items: LibraryItem[];
+  entries: LibraryEntry[];
   folderName?: string;
   canPickFolder: boolean;
   onAdd(): void;
-  onOpen(item: LibraryItem): void;
+  onOpen(entry: LibraryEntry): void;
+  onRemove(entry: LibraryEntry): void;
   onPickFolder(): void;
 }
 
-export function LibraryScreen({ items, folderName, canPickFolder, onAdd, onOpen, onPickFolder }: Props) {
-  const latest = [...items].sort((a, b) => b.openedAt - a.openedAt);
+export function LibraryScreen({
+  entries,
+  folderName,
+  canPickFolder,
+  onAdd,
+  onOpen,
+  onRemove,
+  onPickFolder,
+}: Props) {
+  const latest = [...entries].sort((a, b) => b.openedAt - a.openedAt);
 
   return (
     <div className="gm-library">
@@ -35,7 +42,7 @@ export function LibraryScreen({ items, folderName, canPickFolder, onAdd, onOpen,
         <header className="gm-lib-head">
           <span className="gm-wordmark">Glimmark</span>
           <span className="gm-spacer" />
-          {items.length > 0 && (
+          {entries.length > 0 && (
             <button className="gm-primary" onClick={onAdd}>
               <Plus size={20} strokeWidth={1.75} aria-hidden="true" />
               Add PDF
@@ -58,7 +65,7 @@ export function LibraryScreen({ items, folderName, canPickFolder, onAdd, onOpen,
           </section>
         )}
 
-        {items.length === 0 ? (
+        {entries.length === 0 ? (
           <div className="gm-empty">
             <BookOpen size={40} strokeWidth={1.5} aria-hidden="true" />
             <h1>Start your library</h1>
@@ -73,32 +80,43 @@ export function LibraryScreen({ items, folderName, canPickFolder, onAdd, onOpen,
         ) : (
           <section aria-label="Library">
             <h2 className="gm-section-title">Recent</h2>
-            <div className="gm-grid">
-              {latest.map((item) => {
-                const progress = Math.round((item.page / item.pdf.numPages) * 100);
+            <ul className="gm-grid">
+              {latest.map((entry) => {
+                const progress = Math.round((entry.page / entry.numPages) * 100);
                 return (
-                  <button
-                    key={item.id}
-                    className="gm-card"
-                    onClick={() => onOpen(item)}
-                    aria-label={`${item.name}, page ${item.page} of ${item.pdf.numPages}`}
-                  >
-                    <div className="gm-cover" style={{ ["--cover" as string]: coverFor(item.id) }}>
-                      {item.name}
-                    </div>
-                    <div className="gm-card-body">
-                      <span className="gm-card-title">{item.name}</span>
-                      <div className="gm-progress" aria-hidden="true">
-                        <span style={{ width: `${progress}%` }} />
+                  <li key={entry.id} className="gm-card">
+                    <button
+                      className="gm-card-open"
+                      onClick={() => onOpen(entry)}
+                      aria-label={`${entry.name}, page ${entry.page} of ${entry.numPages}`}
+                    >
+                      <div
+                        className="gm-cover"
+                        style={{ ["--cover" as string]: coverFor(entry.id) }}
+                      >
+                        {entry.name}
                       </div>
-                      <span className="gm-card-meta">
-                        Page {item.page} of {item.pdf.numPages}
-                      </span>
-                    </div>
-                  </button>
+                      <div className="gm-card-body">
+                        <span className="gm-card-title">{entry.name}</span>
+                        <div className="gm-progress" aria-hidden="true">
+                          <span style={{ width: `${progress}%` }} />
+                        </div>
+                        <span className="gm-card-meta">
+                          Page {entry.page} of {entry.numPages}
+                        </span>
+                      </div>
+                    </button>
+                    <button
+                      className="gm-card-remove gm-ghost"
+                      onClick={() => onRemove(entry)}
+                      aria-label={`Remove ${entry.name} from library`}
+                    >
+                      <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </section>
         )}
       </div>

@@ -1,4 +1,9 @@
-import { GlimmarkApp, browserPickPdf, browserPickSyncFolder, type PlatformAdapter } from "@glimmark/app";
+import {
+  GlimmarkApp,
+  browserPickPdf,
+  browserPickSyncFolder,
+  type PlatformAdapter,
+} from "@glimmark/app";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 

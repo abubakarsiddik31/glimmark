@@ -1,0 +1,82 @@
+import type { GlimmarkDoc } from "@glimmark/core";
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+
+/** What the library screen needs about a PDF, without loading the PDF itself. */
+export interface LibraryEntry {
+  /** PDF fingerprint. */
+  id: string;
+  name: string;
+  numPages: number;
+  /** Last page read, 1-based. */
+  page: number;
+  openedAt: number;
+}
+
+interface Schema extends DBSchema {
+  library: { key: string; value: LibraryEntry };
+  blobs: { key: string; value: Uint8Array };
+  docs: { key: string; value: GlimmarkDoc };
+  meta: { key: string; value: string };
+}
+
+/** Everything the app keeps on this device. Wrapped so tests and other hosts can swap it. */
+export interface Storage {
+  deviceId(): Promise<string>;
+  listLibrary(): Promise<LibraryEntry[]>;
+  putEntry(entry: LibraryEntry): Promise<void>;
+  removeEntry(id: string): Promise<void>;
+  getPdf(id: string): Promise<Uint8Array | undefined>;
+  putPdf(id: string, data: Uint8Array): Promise<void>;
+  getDoc(fingerprint: string): Promise<GlimmarkDoc | undefined>;
+  putDoc(doc: GlimmarkDoc): Promise<void>;
+}
+
+class IdbStorage implements Storage {
+  constructor(private readonly db: IDBPDatabase<Schema>) {}
+
+  async deviceId() {
+    const existing = await this.db.get("meta", "deviceId");
+    if (existing) return existing;
+    const id = crypto.randomUUID().slice(0, 8);
+    await this.db.put("meta", id, "deviceId");
+    return id;
+  }
+  listLibrary() {
+    return this.db.getAll("library");
+  }
+  async putEntry(entry: LibraryEntry) {
+    await this.db.put("library", entry);
+  }
+  async removeEntry(id: string) {
+    const tx = this.db.transaction(["library", "blobs"], "readwrite");
+    await Promise.all([tx.objectStore("library").delete(id), tx.objectStore("blobs").delete(id)]);
+    await tx.done;
+    // Highlights are kept on purpose: re-adding the same PDF brings them back.
+  }
+  getPdf(id: string) {
+    return this.db.get("blobs", id);
+  }
+  async putPdf(id: string, data: Uint8Array) {
+    await this.db.put("blobs", data, id);
+  }
+  getDoc(fingerprint: string) {
+    return this.db.get("docs", fingerprint);
+  }
+  async putDoc(doc: GlimmarkDoc) {
+    await this.db.put("docs", doc, doc.fingerprint);
+  }
+}
+
+let instance: Promise<Storage> | undefined;
+
+export function openStorage(): Promise<Storage> {
+  instance ??= openDB<Schema>("glimmark", 1, {
+    upgrade(db) {
+      db.createObjectStore("library", { keyPath: "id" });
+      db.createObjectStore("blobs");
+      db.createObjectStore("docs");
+      db.createObjectStore("meta");
+    },
+  }).then((db) => new IdbStorage(db));
+  return instance;
+}

@@ -6,16 +6,16 @@ Glimmark server, no account, no API keys, no cost.
 
 ## Layout
 
-| Path | What |
-|---|---|
-| `apps/web` | PWA (reference host, works anywhere) |
-| `apps/mobile` | Android app (Capacitor) |
-| `apps/windows` | Windows app (Tauri 2) |
-| `packages/core` | Data model, conflict-free merge, sync engine, folder storage (pure TypeScript, tested) |
-| `packages/viewer` | PDF.js rendering, fingerprinting, highlight overlay |
-| `packages/app` | Shared React UI used by all three apps |
-| `design-system/` | Design tokens and rules |
-| `docs/` | Product brief, architecture, roadmap, design |
+| Path              | What                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `apps/web`        | PWA (reference host, works anywhere)                                                   |
+| `apps/mobile`     | Android app (Capacitor)                                                                |
+| `apps/windows`    | Windows app (Tauri 2)                                                                  |
+| `packages/core`   | Data model, conflict-free merge, sync engine, folder storage (pure TypeScript, tested) |
+| `packages/viewer` | PDF.js rendering, fingerprinting, highlight overlay                                    |
+| `packages/app`    | Shared React UI used by all three apps                                                 |
+| `design-system/`  | Design tokens and rules                                                                |
+| `docs/`           | Product brief, architecture, roadmap, design                                           |
 
 ## Quick start
 

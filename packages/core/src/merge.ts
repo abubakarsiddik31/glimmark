@@ -41,7 +41,9 @@ function mergePosition(
  */
 export function mergeDocs(a: GlimmarkDoc, b: GlimmarkDoc): GlimmarkDoc {
   if (a.fingerprint !== b.fingerprint) {
-    throw new Error(`Cannot merge documents with different fingerprints: ${a.fingerprint} vs ${b.fingerprint}`);
+    throw new Error(
+      `Cannot merge documents with different fingerprints: ${a.fingerprint} vs ${b.fingerprint}`,
+    );
   }
   const position = mergePosition(a.readingPosition, b.readingPosition);
   return {
@@ -57,7 +59,9 @@ export function mergeDocs(a: GlimmarkDoc, b: GlimmarkDoc): GlimmarkDoc {
 /** Drop tombstones older than `maxAgeMs`. Only call when every device has had time to sync. */
 export function pruneTombstones(doc: GlimmarkDoc, now: number, maxAgeMs: number): GlimmarkDoc {
   const keep = <T extends Versioned & { deleted?: boolean }>(r: Record<string, T>) =>
-    Object.fromEntries(Object.entries(r).filter(([, v]) => !(v.deleted && now - v.updatedAt > maxAgeMs)));
+    Object.fromEntries(
+      Object.entries(r).filter(([, v]) => !(v.deleted && now - v.updatedAt > maxAgeMs)),
+    );
   return { ...doc, annotations: keep(doc.annotations), bookmarks: keep(doc.bookmarks) };
 }
 
@@ -73,7 +77,9 @@ export function docsEqual(a: GlimmarkDoc, b: GlimmarkDoc): boolean {
 function stableStringify(value: unknown): string {
   return JSON.stringify(value, (_k, v: unknown) =>
     v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([x], [y]) => (x < y ? -1 : 1)))
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([x], [y]) => (x < y ? -1 : 1)),
+        )
       : v,
   );
 }

@@ -55,7 +55,10 @@ describe("FolderRemoteStore", () => {
     const folder = new MemFolder();
     await new FolderRemoteStore(folder, "phone").put(docWith("fp", "1", "phone"));
     await new FolderRemoteStore(folder, "pc").put(docWith("fp", "2", "pc"));
-    expect([...folder.files.keys()].sort()).toEqual([docFileName("fp", "pc"), docFileName("fp", "phone")]);
+    expect([...folder.files.keys()].sort()).toEqual([
+      docFileName("fp", "pc"),
+      docFileName("fp", "phone"),
+    ]);
   });
 
   it("merges every device's file on read", async () => {

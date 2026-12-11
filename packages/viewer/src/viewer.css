@@ -1,0 +1,67 @@
+.gm-doc {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gm-gap, 16px);
+  padding: 72px 16px;
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+.gm-page {
+  position: relative;
+  flex: none;
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+.gm-page canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+/* Highlights sit above the page and below the (transparent) text layer. */
+.gm-hl-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.gm-hl {
+  position: absolute;
+  background: var(--hl);
+  border-radius: 2px;
+}
+
+.gm-hl[data-kind="underline"],
+.gm-hl[data-kind="strike"] {
+  background: none;
+}
+
+.gm-hl[data-kind="underline"] {
+  border-bottom: 2px solid var(--hl);
+}
+
+.gm-hl[data-active="true"] {
+  outline: 2px solid var(--accent, #b45309);
+  outline-offset: 1px;
+}
+
+.gm-page .textLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  .gm-hl-layer {
+    mix-blend-mode: normal;
+    opacity: 0.55;
+  }
+}

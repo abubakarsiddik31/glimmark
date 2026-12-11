@@ -21,7 +21,11 @@ function ann(id: string, over: Partial<Annotation> = {}): Annotation {
 }
 
 function doc(annotations: Annotation[], extra: Partial<GlimmarkDoc> = {}): GlimmarkDoc {
-  return { ...emptyDoc(FP), annotations: Object.fromEntries(annotations.map((a) => [a.id, a])), ...extra };
+  return {
+    ...emptyDoc(FP),
+    annotations: Object.fromEntries(annotations.map((a) => [a.id, a])),
+    ...extra,
+  };
 }
 
 describe("mergeDocs", () => {

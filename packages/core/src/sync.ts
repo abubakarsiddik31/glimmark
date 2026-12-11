@@ -28,7 +28,10 @@ export async function syncDocument(
   local: LocalStore,
   remote: RemoteStore,
 ): Promise<{ doc: GlimmarkDoc; result: SyncResult }> {
-  const [localDoc, remoteDoc] = await Promise.all([local.get(fingerprint), remote.get(fingerprint)]);
+  const [localDoc, remoteDoc] = await Promise.all([
+    local.get(fingerprint),
+    remote.get(fingerprint),
+  ]);
 
   if (!localDoc && !remoteDoc) {
     return { doc: emptyDoc(fingerprint), result: "unchanged" };
@@ -43,7 +46,13 @@ export async function syncDocument(
   if (remoteChanged) await remote.put(merged);
 
   const result: SyncResult =
-    localChanged && remoteChanged ? "merged" : remoteChanged ? "pushed" : localChanged ? "pulled" : "unchanged";
+    localChanged && remoteChanged
+      ? "merged"
+      : remoteChanged
+        ? "pushed"
+        : localChanged
+          ? "pulled"
+          : "unchanged";
   return { doc: merged, result };
 }
 

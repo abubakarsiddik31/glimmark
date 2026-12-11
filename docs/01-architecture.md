@@ -28,17 +28,18 @@ Dependency direction: `apps/* → packages/app → packages/viewer, packages/cor
 Glimmark never talks to Google. It reads and writes **plain files in a folder**, and the Google Drive
 apps that users already have do the syncing:
 
-| Device | How the Drive folder is reached | Setup for the user |
-|---|---|---|
-| Windows | Google Drive for desktop mounts Drive as a drive letter (e.g. `G:\My Drive\Glimmark`) | Install Drive for desktop (free), pick the folder in Glimmark |
-| Android | The Drive app is a *document provider* in Android's file picker (Storage Access Framework) | Pick a Drive folder in the system picker |
-| Web (desktop Chromium) | File System Access API on the Drive-for-desktop folder | Pick the folder |
+| Device                 | How the Drive folder is reached                                                            | Setup for the user                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Windows                | Google Drive for desktop mounts Drive as a drive letter (e.g. `G:\My Drive\Glimmark`)      | Install Drive for desktop (free), pick the folder in Glimmark |
+| Android                | The Drive app is a _document provider_ in Android's file picker (Storage Access Framework) | Pick a Drive folder in the system picker                      |
+| Web (desktop Chromium) | File System Access API on the Drive-for-desktop folder                                     | Pick the folder                                               |
 
 There is no Google Cloud project, OAuth client, consent screen, token storage or Picker. The same design
 works with any folder-syncing service (Dropbox, OneDrive, Syncthing, a USB stick) because Glimmark only
 needs a folder.
 
 **Consequences, accepted:**
+
 - Sync latency is whatever the Drive app provides (typically seconds to a few minutes), not instant.
 - Android must be able to write into a Drive folder through the file picker. **This is the first thing to
   verify (spike M0.5).** Fallback: save highlights inside the PDF file itself (see "Fallback" below).
@@ -163,12 +164,12 @@ conflict, so merging gets harder. Decide after spike M0.5.
 
 ## Testing strategy
 
-| Layer | Tool |
-|---|---|
+| Layer                              | Tool                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------- |
 | `core` merge, sync, folder storage | Vitest, convergence tests over many orderings, in-memory fake folder |
-| UI components | Vitest + Testing Library |
-| E2E (web) | Playwright |
-| Android / Windows | Manual smoke checklist per release |
+| UI components                      | Vitest + Testing Library                                             |
+| E2E (web)                          | Playwright                                                           |
+| Android / Windows                  | Manual smoke checklist per release                                   |
 
 ## CI/CD
 

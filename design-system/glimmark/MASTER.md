@@ -23,30 +23,30 @@ Source of truth for all three apps. Page-level overrides go in `pages/<name>.md`
 
 ## Color tokens
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `--paper` | `#FBF9F4` | `#171412` | App background |
-| `--surface` | `#FFFFFF` | `#211D1A` | Cards, bars, sheets |
-| `--ink` | `#1C1917` | `#F5F1EA` | Primary text (≥ 15:1) |
-| `--ink-muted` | `#57534E` | `#B5ADA3` | Secondary text (≥ 7:1) |
-| `--ink-subtle` | `#78716C` | `#928A80` | Metadata (≥ 4.5:1 on surface) |
-| `--line` | `#E7E2D8` | `#353029` | Hairlines, card borders |
-| `--primary` | `#292524` | `#F5F1EA` | Primary button fill |
-| `--on-primary` | `#FAFAF9` | `#171412` | Text on primary |
-| `--accent` | `#B45309` | `#F59E0B` | Focus ring, active item, links |
-| `--progress` | `#2F7D4F` | `#6FCF97` | Reading progress, "synced" |
-| `--warn` | `#92400E` | `#FBBF24` | "Changes waiting" |
-| `--danger` | `#B91C1C` | `#F87171` | Errors, delete |
+| Token          | Light     | Dark      | Use                            |
+| -------------- | --------- | --------- | ------------------------------ |
+| `--paper`      | `#FBF9F4` | `#171412` | App background                 |
+| `--surface`    | `#FFFFFF` | `#211D1A` | Cards, bars, sheets            |
+| `--ink`        | `#1C1917` | `#F5F1EA` | Primary text (≥ 15:1)          |
+| `--ink-muted`  | `#57534E` | `#B5ADA3` | Secondary text (≥ 7:1)         |
+| `--ink-subtle` | `#78716C` | `#928A80` | Metadata (≥ 4.5:1 on surface)  |
+| `--line`       | `#E7E2D8` | `#353029` | Hairlines, card borders        |
+| `--primary`    | `#292524` | `#F5F1EA` | Primary button fill            |
+| `--on-primary` | `#FAFAF9` | `#171412` | Text on primary                |
+| `--accent`     | `#B45309` | `#F59E0B` | Focus ring, active item, links |
+| `--progress`   | `#2F7D4F` | `#6FCF97` | Reading progress, "synced"     |
+| `--warn`       | `#92400E` | `#FBBF24` | "Changes waiting"              |
+| `--danger`     | `#B91C1C` | `#F87171` | Errors, delete                 |
 
 ### Highlight colors (marker palette)
 
-| Name | Hex | Notes |
-|---|---|---|
-| Yellow | `#FBDA83` | default |
-| Green | `#B5D99C` | |
-| Blue | `#8DBBFF` | |
+| Name                   | Hex       | Notes               |
+| ---------------------- | --------- | ------------------- |
+| Yellow                 | `#FBDA83` | default             |
+| Green                  | `#B5D99C` |                     |
+| Blue                   | `#8DBBFF` |                     |
 | Coral (`pink` in data) | `#E4938E` | important / flagged |
-| Orange | `#F2B880` | |
+| Orange                 | `#F2B880` |                     |
 
 Rendered with `mix-blend-mode: multiply` on light paper and 45 % opacity in dark mode so the text underneath stays readable.
 

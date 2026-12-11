@@ -52,7 +52,9 @@ export class FolderRemoteStore implements RemoteStore {
 
   async get(fingerprint: string): Promise<GlimmarkDoc | undefined> {
     const prefix = `${fingerprint}.`;
-    const names = (await this.folder.list()).filter((n) => n.startsWith(prefix) && n.includes(".glimmark"));
+    const names = (await this.folder.list()).filter(
+      (n) => n.startsWith(prefix) && n.includes(".glimmark"),
+    );
     let merged: GlimmarkDoc | undefined;
     for (const name of names) {
       const text = await this.folder.read(name);

@@ -31,7 +31,9 @@ export function browserPickPdf(): Promise<PickedPdf | undefined> {
     input.accept = "application/pdf,.pdf";
     input.onchange = async () => {
       const file = input.files?.[0];
-      resolve(file ? { name: file.name, data: new Uint8Array(await file.arrayBuffer()) } : undefined);
+      resolve(
+        file ? { name: file.name, data: new Uint8Array(await file.arrayBuffer()) } : undefined,
+      );
     };
     input.oncancel = () => resolve(undefined);
     input.click();
