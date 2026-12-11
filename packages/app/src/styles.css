@@ -1,0 +1,141 @@
+:root {
+  --gm-paper: #faf8f4;
+  --gm-surface: #ffffff;
+  --gm-ink: #1f2328;
+  --gm-ink-muted: #5b6270;
+  --gm-line: #e6e1d8;
+  --gm-brand: #2b3a67;
+  --gm-brand-ink: #ffffff;
+  --gm-gold: #f5b700;
+  --gm-hl-yellow: #ffe066;
+  --gm-hl-green: #a8e6a1;
+  --gm-hl-blue: #a5d8ff;
+  --gm-hl-pink: #ffb3c7;
+  --gm-hl-orange: #ffc38a;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --gm-paper: #14171c;
+    --gm-surface: #1c2027;
+    --gm-ink: #e8e6e1;
+    --gm-ink-muted: #9aa1ad;
+    --gm-line: #2c323c;
+    --gm-brand: #8fa4e8;
+    --gm-brand-ink: #10131a;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--gm-paper);
+  color: var(--gm-ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.gm-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.gm-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--gm-surface);
+  border-bottom: 1px solid var(--gm-line);
+}
+
+.gm-brand {
+  color: var(--gm-brand);
+  letter-spacing: 0.2px;
+}
+
+.gm-title {
+  color: var(--gm-ink-muted);
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gm-spacer {
+  flex: 1;
+}
+
+.gm-pageno {
+  min-width: 5ch;
+  text-align: center;
+  color: var(--gm-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--gm-line);
+  border-radius: 10px;
+  background: var(--gm-surface);
+  color: var(--gm-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--gm-gold);
+  outline-offset: 2px;
+}
+
+button.gm-primary {
+  background: var(--gm-brand);
+  border-color: var(--gm-brand);
+  color: var(--gm-brand-ink);
+  font-weight: 600;
+}
+
+.gm-main {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+}
+
+.gm-page canvas {
+  display: block;
+  background: #fff;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.15);
+}
+
+.gm-empty {
+  align-self: center;
+  max-width: 28rem;
+  text-align: center;
+}
+
+.gm-empty h1 {
+  margin: 0 0 8px;
+  font-size: 1.75rem;
+}
+
+.gm-empty p {
+  margin: 0 0 20px;
+  color: var(--gm-ink-muted);
+}
