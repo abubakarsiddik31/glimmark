@@ -1,0 +1,57 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/windows/**"
+      - "packages/**"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    paths:
+      - "apps/windows/**"
+      - "packages/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/windows/src-tauri
+      - run: pnpm install --frozen-lockfile
+
+      # The native side: formatting, lints and its unit tests. Formatting and lints only report for
+      # now: the Rust was written on a machine without rustfmt and clippy, so tighten these to
+      # blocking once they have passed here.
+      - run: cargo fmt --check
+        working-directory: apps/windows/src-tauri
+        continue-on-error: true
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: apps/windows/src-tauri
+        continue-on-error: true
+      - run: cargo test
+        working-directory: apps/windows/src-tauri
+
+      # The web side of the shell.
+      - run: pnpm --filter @glimmark/windows typecheck
+      - run: pnpm --filter @glimmark/windows test
+
+      # The installer (NSIS). Tauri downloads NSIS itself on first use.
+      - run: pnpm --filter @glimmark/windows tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glimmark-windows-installer
+          path: apps/windows/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
