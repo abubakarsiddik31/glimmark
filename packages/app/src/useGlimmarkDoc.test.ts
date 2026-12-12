@@ -50,3 +50,34 @@ describe("useGlimmarkDoc saving", () => {
     await waitFor(() => expect(result.current.doc).toEqual(emptyDoc("fp", "Title")));
   });
 });
+
+describe("useGlimmarkDoc adopt", () => {
+  it("saves again when a sync overwrote storage with a copy that lacks a saved edit", async () => {
+    const saved: GlimmarkDoc[] = [];
+    const storage = fakeStorage(async (d) => void saved.push(d));
+    const { result } = renderHook(() => useGlimmarkDoc(storage, "fp"));
+    await waitFor(() => expect(result.current.doc).toBeDefined());
+
+    act(() => result.current.update((d) => addAnnotation(d, mark, "pc", 1)));
+    await waitFor(() => expect(saved).toHaveLength(1));
+
+    // A sync that started before the edit now reports the copy it stored, which lacks the edit.
+    act(() => result.current.adopt(emptyDoc("fp")));
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved[1]!.annotations.a).toBeDefined();
+    expect(Object.keys(result.current.doc!.annotations)).toEqual(["a"]);
+  });
+
+  it("does not save again when the incoming copy is already identical", async () => {
+    const saved: GlimmarkDoc[] = [];
+    const storage = fakeStorage(async (d) => void saved.push(d));
+    const { result } = renderHook(() => useGlimmarkDoc(storage, "fp"));
+    await waitFor(() => expect(result.current.doc).toBeDefined());
+
+    act(() => result.current.update((d) => addAnnotation(d, mark, "pc", 1)));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    act(() => result.current.adopt(saved[0]!));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(saved).toHaveLength(1);
+  });
+});
