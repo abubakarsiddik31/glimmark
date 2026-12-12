@@ -6,3 +6,4 @@ pnpm-lock.yaml
 apps/windows/src-tauri/target
 apps/windows/src-tauri/gen
 *.png
+apps/mobile/android

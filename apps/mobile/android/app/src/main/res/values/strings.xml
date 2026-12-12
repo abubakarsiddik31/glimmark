@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Glimmark</string>
+    <string name="title_activity_main">Glimmark</string>
+    <string name="package_name">dev.glimmark.app</string>
+    <string name="custom_url_scheme">dev.glimmark.app</string>
+</resources>

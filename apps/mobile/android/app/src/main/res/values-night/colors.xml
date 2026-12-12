@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The paper design tokens, dark. -->
+    <color name="glimmark_paper">#171412</color>
+    <color name="glimmark_ink">#F5F1EA</color>
+    <color name="glimmark_accent">#F59E0B</color>
+</resources>

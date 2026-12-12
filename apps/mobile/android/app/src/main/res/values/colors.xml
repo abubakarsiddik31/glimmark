@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The paper design tokens (design-system/glimmark/MASTER.md), light. -->
+    <color name="glimmark_paper">#FBF9F4</color>
+    <color name="glimmark_ink">#1C1917</color>
+    <color name="glimmark_accent">#B45309</color>
+</resources>
