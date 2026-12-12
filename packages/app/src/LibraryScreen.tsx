@@ -49,6 +49,8 @@ interface Props {
   folderName?: string;
   status: SyncStatus;
   canPickFolder: boolean;
+  /** True in a browser that cannot pick folders (no File System Access API): show a note instead. */
+  folderSyncUnsupported?: boolean;
   /** Documents other devices have that this one doesn't. */
   elsewhere: CatalogEntry[];
   onOpenElsewhere(entry: CatalogEntry): void;
@@ -71,6 +73,7 @@ export function LibraryScreen({
   folderName,
   status,
   canPickFolder,
+  folderSyncUnsupported,
   elsewhere,
   onOpenElsewhere,
   onDismissElsewhere,
@@ -114,6 +117,19 @@ export function LibraryScreen({
             onReconnect={onReconnect}
             onSyncNow={onSyncNow}
           />
+        )}
+
+        {!canPickFolder && folderSyncUnsupported && (
+          <section className="gm-folder" aria-label="Sync folder">
+            <FolderSync {...ICON} size={22} />
+            <div className="gm-folder-text">
+              <strong>Folder sync isn't available here</strong>
+              <span>
+                Folder sync needs Chrome or Edge on a computer; reading and highlighting still work,
+                and the Android/Windows apps sync too.
+              </span>
+            </div>
+          </section>
         )}
 
         {entries.length === 0 ? (

@@ -14,9 +14,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
 </p>
 
-> **Status: early development.** The web app works today. The Android and Windows apps and OCR for
-> scanned PDFs are being built right now. Nothing is released or hosted yet, so you run it from source
-> (see [Quick start](#quick-start)).
+> **Status: early development.** The web app works today and is hosted:
+> **[Open the web app](https://abubakarsiddik31.github.io/glimmark/app/)** (folder sync needs desktop
+> Chrome or Edge; reading and highlighting work in any modern browser). The Android and Windows apps
+> are being built right now. You can also run it from source (see [Quick start](#quick-start)).
 
 ![Glimmark reader with colored highlights and the selection toolbar](docs/images/reader.png)
 

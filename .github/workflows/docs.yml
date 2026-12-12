@@ -5,11 +5,15 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "apps/web/**"
+      - "packages/**"
       - "assets/logo/**"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "docs/**"
+      - "apps/web/**"
+      - "packages/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -33,6 +37,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @glimmark/docs typecheck
       - run: pnpm --filter @glimmark/docs build
+      # The web app lives at /glimmark/app/ next to the docs.
+      - run: pnpm --filter @glimmark/web build
+        env:
+          VITE_BASE: /glimmark/app/
+      - run: cp -r apps/web/dist docs/.vitepress/dist/app
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs/.vitepress/dist
