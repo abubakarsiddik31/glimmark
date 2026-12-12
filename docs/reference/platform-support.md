@@ -1,0 +1,26 @@
+---
+title: Platform support
+description: What works on the web, Windows and Android today, and what has been tested.
+---
+
+# Platform support
+
+| Platform | Status      | What has been checked                                                                                                    |
+| -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Web      | Works today | Runs from source; the test suite runs in CI.                                                                             |
+| Windows  | In testing  | Driven through its main flows on one Windows 11 PC. Not yet tried on a clean machine or with a real Google Drive folder. |
+| Android  | In testing  | Written and unit-tested; CI builds a debug APK. Not yet run on a device.                                                 |
+
+## Features by platform
+
+| Feature                    | Web                      | Windows      | Android      |
+| -------------------------- | ------------------------ | ------------ | ------------ |
+| Library, highlights, notes | Yes                      | Yes          | Yes          |
+| Draw, text, erase          | Yes                      | Yes          | Yes          |
+| Folder sync                | Chrome and Edge, desktop | Yes          | Yes          |
+| Open with Glimmark         | Installed web app only   | Yes          | Yes          |
+| Scanned PDFs               | Yes                      | Yes, offline | Yes, offline |
+| Save, print                | Yes                      | Yes          | Yes          |
+
+Hosting and downloads are not set up yet, so every platform currently runs from source. The
+[roadmap](/roadmap) tracks what comes next.

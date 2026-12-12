@@ -1,0 +1,31 @@
+---
+title: Library
+description: Add, search, sort, rename and remove PDFs in the Glimmark library.
+---
+
+# Library
+
+The library lists every PDF you have added. Each card shows the cover, your reading progress and the
+number of highlights.
+
+## Add PDFs
+
+- Choose **Add PDF** and pick one or several files, or drop them on the page.
+- A PDF dropped while you are reading joins the library without closing the document you have open.
+- A password-protected PDF asks for its password. A damaged file, or one that is not a PDF, says so.
+
+Glimmark stores the PDF in your browser on this device. It is not copied into your sync folder.
+
+## Find a document
+
+Search the list by title and sort it to find what you were reading.
+
+## Rename or remove
+
+Use the menu on a card to rename a document or remove it. Removing can be undone for a few seconds.
+It removes the PDF from this device's library.
+
+## Same file, same marks
+
+Glimmark identifies a PDF by a hash of its contents, not by its name or location. Renaming a file,
+moving it or adding it again on another device still finds its highlights.

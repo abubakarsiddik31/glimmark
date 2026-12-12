@@ -1,7 +1,13 @@
+---
+title: Design
+description: "How Glimmark's screens look and behave: the reader's tools, each screen, key interactions, accessibility and the words it uses."
+---
+
 # Glimmark — Design
 
 Tokens, components and the shipping checklist live in
-[`design-system/glimmark/MASTER.md`](../design-system/glimmark/MASTER.md). This doc covers screens and
+[`design-system/glimmark/MASTER.md`](https://github.com/abubakarsiddik31/glimmark/blob/main/design-system/glimmark/MASTER.md).
+This doc covers screens and
 interactions. The design was shaped with the `ui-ux-pro-max` skill (installed in `.claude/skills/`)
 and inspired by Readwise Reader and Apple Books.
 

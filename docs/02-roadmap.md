@@ -1,3 +1,8 @@
+---
+title: Roadmap
+description: Where Glimmark is going, milestone by milestone, what is done and what is still to do, and the risks each milestone carries.
+---
+
 # Glimmark — Roadmap
 
 Each milestone ends with something demoable. Estimates assume one developer, part time.

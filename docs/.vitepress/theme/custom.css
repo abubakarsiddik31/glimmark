@@ -1,0 +1,172 @@
+/*
+  The docs pages take the app's own tokens (design-system/glimmark/MASTER.md) through VitePress's
+  variables, so the guide and the home page share one paper, one ink and one accent in both themes.
+  The home page sets the same values in its own style block for the design kit it runs.
+*/
+
+:root {
+  --vp-c-bg: #fbf9f4;
+  --vp-c-bg-alt: #f1ede4;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #ece7dc;
+
+  --vp-c-border: #cfc8bb;
+  --vp-c-divider: #e7e2d8;
+  --vp-c-gutter: #e7e2d8;
+
+  --vp-c-text-1: #1c1917;
+  --vp-c-text-2: #57534e;
+  --vp-c-text-3: #78716c;
+
+  --vp-c-brand-1: #b45309;
+  --vp-c-brand-2: #92400e;
+  --vp-c-brand-3: #b45309;
+  --vp-c-brand-soft: rgba(180, 83, 9, 0.14);
+
+  --vp-c-tip-1: #2a7348;
+  --vp-c-tip-2: #23623d;
+  --vp-c-tip-3: #1d5333;
+  --vp-c-tip-soft: rgba(42, 115, 72, 0.14);
+  --vp-c-warning-1: #92400e;
+  --vp-c-warning-2: #7f370c;
+  --vp-c-warning-3: #b45309;
+  --vp-c-warning-soft: rgba(146, 64, 14, 0.14);
+  --vp-c-danger-1: #b91c1c;
+  --vp-c-danger-2: #a31717;
+  --vp-c-danger-3: #b91c1c;
+  --vp-c-danger-soft: rgba(185, 28, 28, 0.12);
+
+  --vp-c-green-1: #2a7348;
+  --vp-c-green-2: #23623d;
+  --vp-c-green-3: #1d5333;
+  --vp-c-green-soft: rgba(42, 115, 72, 0.14);
+  --vp-c-yellow-1: #92400e;
+  --vp-c-yellow-2: #7f370c;
+  --vp-c-yellow-3: #b45309;
+  --vp-c-yellow-soft: rgba(146, 64, 14, 0.14);
+  --vp-c-orange-1: #b45309;
+  --vp-c-orange-2: #92400e;
+  --vp-c-orange-3: #b45309;
+  --vp-c-orange-soft: rgba(180, 83, 9, 0.14);
+  --vp-c-red-1: #b91c1c;
+  --vp-c-red-2: #a31717;
+  --vp-c-red-3: #b91c1c;
+  --vp-c-red-soft: rgba(185, 28, 28, 0.12);
+
+  --vp-button-brand-bg: #b45309;
+  --vp-button-brand-text: #fbf9f4;
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-hover-bg: #9a4708;
+  --vp-button-brand-hover-text: #fbf9f4;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-active-bg: #8a3f07;
+  --vp-button-brand-active-text: #fbf9f4;
+  --vp-button-brand-active-border: transparent;
+
+  /* Code sits on the ink, with paper-colored text, in both themes. */
+  --vp-code-block-bg: #211d1a;
+  --vp-code-block-color: #f5f1ea;
+  --vp-code-block-divider-color: #353029;
+  --vp-code-color: #92400e;
+  --vp-code-bg: rgba(28, 25, 23, 0.06);
+  --vp-code-link-color: #f59e0b;
+  --vp-code-link-hover-color: #fbbf24;
+  --vp-code-copy-code-bg: #353029;
+  --vp-code-copy-code-border-color: #4a433d;
+  --vp-code-copy-code-hover-bg: #4a433d;
+  --vp-code-copy-code-hover-border-color: #5a524b;
+  --vp-code-copy-code-active-text: #6fcf97;
+
+  --vp-font-family-base: "Funnel Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --vp-font-family-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --vp-nav-height: 72px;
+  --vp-nav-logo-height: 30px;
+  --vp-layout-max-width: 1440px;
+}
+
+.dark {
+  --vp-c-bg: #171412;
+  --vp-c-bg-alt: #1c1816;
+  --vp-c-bg-elv: #211d1a;
+  --vp-c-bg-soft: #26211d;
+
+  --vp-c-border: #4a433d;
+  --vp-c-divider: #353029;
+  --vp-c-gutter: #353029;
+
+  --vp-c-text-1: #f5f1ea;
+  --vp-c-text-2: #b5ada3;
+  --vp-c-text-3: #928a80;
+
+  --vp-c-brand-1: #f59e0b;
+  --vp-c-brand-2: #fbbf24;
+  --vp-c-brand-3: #f59e0b;
+  --vp-c-brand-soft: rgba(245, 158, 11, 0.16);
+
+  --vp-c-tip-1: #6fcf97;
+  --vp-c-tip-2: #5fbf87;
+  --vp-c-tip-3: #6fcf97;
+  --vp-c-tip-soft: rgba(111, 207, 151, 0.16);
+  --vp-c-warning-1: #fbbf24;
+  --vp-c-warning-2: #f59e0b;
+  --vp-c-warning-3: #fbbf24;
+  --vp-c-warning-soft: rgba(251, 191, 36, 0.16);
+  --vp-c-danger-1: #f87171;
+  --vp-c-danger-2: #fca5a5;
+  --vp-c-danger-3: #f87171;
+  --vp-c-danger-soft: rgba(248, 113, 113, 0.16);
+
+  --vp-c-green-1: #6fcf97;
+  --vp-c-green-2: #5fbf87;
+  --vp-c-green-3: #6fcf97;
+  --vp-c-green-soft: rgba(111, 207, 151, 0.16);
+  --vp-c-yellow-1: #fbbf24;
+  --vp-c-yellow-2: #f59e0b;
+  --vp-c-yellow-3: #fbbf24;
+  --vp-c-yellow-soft: rgba(251, 191, 36, 0.16);
+  --vp-c-orange-1: #f59e0b;
+  --vp-c-orange-2: #fbbf24;
+  --vp-c-orange-3: #f59e0b;
+  --vp-c-orange-soft: rgba(245, 158, 11, 0.16);
+  --vp-c-red-1: #f87171;
+  --vp-c-red-2: #fca5a5;
+  --vp-c-red-3: #f87171;
+  --vp-c-red-soft: rgba(248, 113, 113, 0.16);
+
+  --vp-button-brand-bg: #f59e0b;
+  --vp-button-brand-text: #171412;
+  --vp-button-brand-hover-bg: #fbbf24;
+  --vp-button-brand-hover-text: #171412;
+  --vp-button-brand-active-bg: #d98806;
+  --vp-button-brand-active-text: #171412;
+
+  --vp-code-color: #fbbf24;
+  --vp-code-bg: rgba(245, 241, 234, 0.08);
+}
+
+/* Headings take the display face, as they do on the home page. */
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.vp-doc h4 {
+  font-family:
+    "Funnel Display",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.vp-doc h1 {
+  letter-spacing: -0.025em;
+}
+
+/* The ink tile of the mark would vanish on the dark paper without a hairline, as in the app. */
+.dark .VPNavBarTitle .logo,
+.dark .VPImage.logo {
+  box-shadow: 0 0 0 1px #4a433d;
+  border-radius: 22.5%;
+}

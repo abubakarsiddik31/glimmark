@@ -1,0 +1,64 @@
+---
+title: Sync file format
+description: The files Glimmark writes to the sync folder, how they are named and how they are merged.
+---
+
+# Sync file format
+
+This page is for people who want to read, back up or build on Glimmark's data.
+
+## File names
+
+```text
+<fingerprint>.<deviceId>.glimmark.json
+```
+
+- `fingerprint` is the content fingerprint of the PDF.
+- `deviceId` identifies the device that wrote the file.
+
+Each device writes only its own file, so a file has one writer and sync services cannot make
+conflicted copies.
+
+## Contents
+
+Each file is a JSON document for one PDF.
+
+```ts
+GlimmarkDoc {
+  version: 1
+  fingerprint: string
+  title?: string
+  annotations: Record<id, Annotation>
+  bookmarks: Record<id, Bookmark>
+  readingPosition?: { page, offset, updatedAt, deviceId }
+}
+
+Annotation {
+  id: string                       // UUID v4
+  kind: 'highlight' | 'underline' | 'strike' | 'ink' | 'text'
+  page: number                     // 1-based
+  rects: { x, y, w, h }[]          // normalized to the page, 0 to 1
+  color: string                    // yellow, green, blue, pink, orange or #hex
+  quote: string                    // the selected text
+  note?: string
+  createdAt: number; updatedAt: number
+  deviceId: string
+  deleted?: boolean                // tombstone
+}
+```
+
+All coordinates are fractions of the page at rotation 0, so a mark does not depend on zoom or
+screen. Drawings and text boxes carry extra fields (`paths`, `text`, `fontSize`).
+
+## How files are merged
+
+To open a document, Glimmark reads every file that starts with `<fingerprint>.` and merges them:
+
+- Each annotation is last-writer-wins on `(updatedAt, deviceId)`.
+- A deletion is a tombstone, so it beats an older edit. Tombstones are pruned after 90 days.
+- The reading position is last-writer-wins.
+
+The merge gives the same result in any order, so devices can read and write at any time. Unreadable
+or half-synced files are skipped and picked up on a later sync.
+
+The authoritative description is in the [architecture](/architecture) document.

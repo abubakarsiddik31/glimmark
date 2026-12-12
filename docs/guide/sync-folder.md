@@ -1,0 +1,55 @@
+---
+title: Sync folder
+description: How Glimmark syncs highlights through a folder in your own Google Drive, and how to set it up on each device.
+---
+
+# Sync folder
+
+Glimmark has no server and never talks to Google. It reads and writes plain files in one folder, and
+the sync app you already use (Google Drive for desktop, the Drive app on Android) moves them between
+your devices.
+
+## Set it up
+
+Do this once on each device.
+
+1. **Pick or make a folder** that your sync service keeps current, such as `My Drive/Glimmark`.
+2. In the library, choose the sync folder card and pick that folder.
+3. Open a PDF. Glimmark merges the marks already in the folder with the ones on this device.
+
+| Device  | How the folder is reached                                                           |
+| ------- | ----------------------------------------------------------------------------------- |
+| Windows | Google Drive for desktop appears as a drive letter, such as `G:\My Drive\Glimmark`. |
+| Android | The Drive app is a provider in Android's file picker.                               |
+| Web     | Desktop Chrome and Edge only, using the browser's folder access.                    |
+
+Other services work the same way, because Glimmark only needs a folder: Dropbox, OneDrive, Syncthing,
+or a USB stick you carry around.
+
+## What is in the folder
+
+One small file per device for each PDF:
+
+```text
+<pdf-fingerprint>.<device-id>.glimmark.json
+```
+
+Because each file has a single writer, sync services never create "conflicted copy" files. Your PDFs
+are never copied into the folder. See the [file format](/reference/sync-file-format).
+
+## When it syncs
+
+Glimmark syncs when you open a document, shortly after you change a mark, when the app comes back to
+the front and every few minutes while it is open. How fast marks arrive on another device depends on
+how fast your sync service moves the files, usually seconds to a few minutes.
+
+## Working offline
+
+Everything is stored on the device first. Marks made offline are written to the folder when it is
+reachable and merged on the other devices when they next read it. Two devices that highlight offline
+lose nothing.
+
+## If your browser asks again
+
+Browsers can revoke access to a folder. Glimmark asks you to reconnect and keeps your marks on the
+device until you do. See [Troubleshooting](/guide/troubleshooting).

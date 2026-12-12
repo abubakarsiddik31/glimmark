@@ -14,6 +14,8 @@ export default tseslint.config(
       "apps/windows/src-tauri/**",
       "apps/mobile/android/**",
       "scripts/**",
+      "docs/public/**",
+      "docs/.vitepress/cache/**",
     ],
   },
   js.configs.recommended,

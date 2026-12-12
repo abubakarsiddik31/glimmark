@@ -1,0 +1,1084 @@
+/*
+  Glimmark home page.
+
+  1. The brand block the kit's start.mjs prints (keep it as printed), with the app's own dark tokens
+     under html.dark, which VitePress sets from the appearance switch.
+  2. Page CSS. It only ever sits inside a visual: the app drawn as live HTML (.gm-ui, the client's own
+     screens in the app's tokens), the terminal, the hero's lit ground and the small sync card on it.
+
+  The kit's own files (system.css, cards.css, motion.css, layout.css, icon.css, the moment styles) are
+  linked by the page head and are never edited.
+*/
+
+/* ---------------------------------------------------------------- brand tokens */
+:root {
+  --p-bg: #fbf9f4;
+  --p-surface: #f1ede4;
+  --p-ink: #1c1917;
+  --p-muted: #57534e;
+  --p-accent: #b45309;
+  --p-accent-ink: #fbf9f4;
+  --p-action: #b45309;
+  --p-action-ink: #fbf9f4;
+  --p-inv-bg: #1c1917;
+  --p-inv-surface: #292623;
+  --p-inv-ink: #fbf9f4;
+  --p-inv-muted: #9e9b97;
+  --p-inv-accent: #b45309;
+  --p-inv-accent-ink: #fbf9f4;
+  --p-inv-action: #b45309;
+  --p-inv-action-ink: #fbf9f4;
+  --font-display: "Funnel Display", system-ui, sans-serif;
+  --font-text: "Funnel Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+  --ly-scale: 0.98;
+}
+
+html.dark {
+  --p-bg: #171412;
+  --p-surface: #211d1a;
+  --p-ink: #f5f1ea;
+  --p-muted: #b5ada3;
+  --p-accent: #f59e0b;
+  --p-accent-ink: #171412;
+  --p-action: #f59e0b;
+  --p-action-ink: #171412;
+  --p-inv-bg: #fbf9f4;
+  --p-inv-surface: #f1ede4;
+  --p-inv-ink: #1c1917;
+  --p-inv-muted: #57534e;
+  --p-inv-accent: #b45309;
+  --p-inv-accent-ink: #fbf9f4;
+  --p-inv-action: #1c1917;
+  --p-inv-action-ink: #fbf9f4;
+}
+
+/* the client's mark is a dark tile: on a dark bar it keeps a hairline of its own */
+html.dark :is(.nav__logo, .footer__mark, .footer .nav__logo) > img {
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: 22.5%;
+}
+
+/* ---------------------------------------------------------------- hero: the collage's ground and card */
+/* the lit ground, sand with one soft light (this page has no effect and no grain) */
+.hero__art {
+  background:
+    radial-gradient(
+      70% 60% at 18% 12%,
+      color-mix(in oklab, var(--ground-surface) 86%, white),
+      transparent 70%
+    ),
+    var(--ground-bg);
+}
+.hero__art > .ly-piece--note {
+  left: var(--s-6);
+  bottom: var(--s-6);
+  width: 300px;
+  z-index: 2;
+}
+@media (max-width: 1023px) {
+  .hero__art > .ly-piece--note {
+    left: var(--s-4);
+    bottom: var(--s-4);
+    width: 270px;
+  }
+}
+
+/* the window runs from 64px in through the frame's right and bottom edges */
+.gm-piece {
+  display: flex;
+  height: calc(100% - var(--s-8) + 1px);
+}
+
+/* the sync card: the folder's state, its three steps arriving one by one (layout.js) */
+.gm-sync {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.07),
+    0 18px 44px -20px rgb(0 0 0 / 0.4);
+}
+html.dark .gm-sync {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.1),
+    0 18px 44px -20px rgb(0 0 0 / 0.6);
+}
+.gm-sync__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.gm-sync__head b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.gm-sync__head svg {
+  width: 18px;
+  height: 18px;
+}
+.gm-sync__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--g-line);
+  color: var(--g-muted);
+}
+.gm-sync__row:first-of-type {
+  border-top: 0;
+}
+.gm-sync__row i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex: none;
+  background: color-mix(in oklab, var(--g-progress) 18%, var(--g-surface));
+  color: var(--g-progress);
+}
+.gm-sync__row i svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* ---------------------------------------------------------------- the app, drawn as live HTML */
+/* The app's own tokens (packages/app/src/styles.css), light and dark, at its own small scale. */
+.gm-ui {
+  --g-paper: #fbf9f4;
+  --g-surface: #ffffff;
+  --g-alt: #f1ede4;
+  --g-ink: #1c1917;
+  --g-muted: #57534e;
+  --g-subtle: #78716c;
+  --g-line: #e7e2d8;
+  --g-field: #8f8880;
+  --g-primary: #292524;
+  --g-on-primary: #fafaf9;
+  --g-accent: #b45309;
+  --g-progress: #2a7348;
+  --g-hl-yellow: #fbda83;
+  --g-hl-green: #b5d99c;
+  --g-hl-blue: #8dbbff;
+  --g-hl-pink: #e4938e;
+  --g-hl-orange: #f2b880;
+  --g-font: var(--font-text);
+  --g-serif: ui-serif, Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --fs: 14px;
+  --meta: 12px;
+  --ctl: 34px;
+  --bar-h: 46px;
+  --r: 10px;
+  font: 400 var(--fs)/1.45 var(--g-font);
+  color: var(--g-ink);
+  background: var(--g-paper);
+  text-align: left;
+  letter-spacing: 0;
+  hyphens: manual;
+}
+html.dark .gm-ui {
+  --g-paper: #171412;
+  --g-surface: #211d1a;
+  --g-alt: #1c1816;
+  --g-ink: #f5f1ea;
+  --g-muted: #b5ada3;
+  --g-subtle: #928a80;
+  --g-line: #353029;
+  --g-field: #756d64;
+  --g-primary: #f5f1ea;
+  --g-on-primary: #171412;
+  --g-accent: #f59e0b;
+  --g-progress: #6fcf97;
+}
+/* the app frame across the .wrap runs at the app's own scale from 1024 */
+@media (min-width: 1024px) {
+  .gm-ui--lg {
+    --fs: 16px;
+    --meta: 13px;
+    --ctl: 44px;
+    --bar-h: 56px;
+  }
+}
+
+.gm-app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  container: gm / inline-size;
+}
+.gm-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--bar-h);
+  padding: 0 8px;
+  border-bottom: 1px solid var(--g-line);
+  flex: none;
+}
+.gm-ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--ctl);
+  min-width: var(--ctl);
+  padding: 0 8px;
+  border-radius: 8px;
+  flex: none;
+  white-space: nowrap;
+}
+.gm-ctl svg {
+  width: 18px;
+  height: 18px;
+}
+.gm-ctl--box {
+  border: 1px solid var(--g-line);
+  background: var(--g-surface);
+  font-weight: 600;
+}
+.gm-ctl--count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--g-alt);
+  font-size: var(--meta);
+}
+.gm-ctl--on {
+  background: var(--g-alt);
+}
+.gm-bar__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 34%;
+  margin: 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.gm-gap {
+  flex: 1 1 0;
+  min-width: 4px;
+}
+/* a narrow window (the hero's collage, a phone) keeps the tools a reader reaches for most */
+@container gm (max-width: 639px) {
+  .gm-opt {
+    display: none;
+  }
+  .gm-bar__title {
+    max-width: 26%;
+  }
+}
+
+.gm-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 0;
+  min-height: 0;
+}
+.gm-app--panel .gm-body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+}
+.gm-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.gm-pane + .gm-pane {
+  border-left: 1px solid var(--g-line);
+}
+.gm-view {
+  padding: 28px 32px 0;
+  overflow: hidden;
+  background: var(--g-alt);
+}
+
+/* the PDF page: white paper and black type in both themes, as a PDF is */
+.gm-page {
+  --ink: #1c1917;
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: 40px 44px 260px;
+  background: #ffffff;
+  color: #1c1917;
+  font-family: var(--g-serif);
+  font-size: 14px;
+  line-height: 1.58;
+  text-align: left;
+  hyphens: none;
+}
+.gm-ui--lg .gm-page {
+  padding: 64px 72px 300px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+@container gm (max-width: 419px) {
+  .gm-view {
+    padding: 16px 14px 0;
+  }
+  .gm-page {
+    padding: 28px 26px 220px;
+    font-size: 13.5px;
+  }
+}
+.gm-page__title {
+  margin: 0 0 2px;
+  font: 700 1.85em/1.2 var(--g-serif);
+  letter-spacing: -0.015em;
+}
+.gm-page__sub {
+  margin: 0 0 1.3em;
+  font-style: italic;
+  color: #57534e;
+}
+.gm-page p {
+  margin: 0 0 1em;
+  text-align: left;
+  text-wrap: pretty;
+}
+.gm-page p:last-child {
+  margin-bottom: 0;
+}
+
+.gm-hl {
+  color: inherit;
+  padding: 0.04em 0;
+  margin: 0 -0.02em;
+  border-radius: 2px;
+  background: var(--c);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.gm-hl--yellow {
+  --c: #fbda83;
+}
+.gm-hl--green {
+  --c: #b5d99c;
+}
+.gm-hl--blue {
+  --c: #8dbbff;
+}
+.gm-hl--pink {
+  --c: #e4938e;
+}
+.gm-hl--orange {
+  --c: #f2b880;
+}
+/* the mark in hand (the one the selection toolbar works on) */
+.gm-hl--active {
+  outline: 1.5px solid #d97706;
+  outline-offset: 1px;
+}
+
+/* the selection toolbar over the marked line */
+.gm-p {
+  position: relative;
+}
+.gm-pop {
+  position: absolute;
+  left: 36px;
+  top: 0.2em;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: #292524;
+  color: #fafaf9;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+  font-family: var(--g-font);
+}
+.gm-pop i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.gm-pop__sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: rgb(255 255 255 / 0.2);
+}
+.gm-pop svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* drawing and text boxes on the page */
+.gm-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.gm-ink path {
+  fill: none;
+  stroke: #2563eb;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.gm-note-box {
+  position: absolute;
+  left: 44px;
+  top: 0.4em;
+  padding: 2px 8px;
+  border: 1.5px dashed #2563eb;
+  border-radius: 4px;
+  color: #1d4ed8;
+  font: 500 1em/1.4 var(--g-font);
+}
+
+/* a scanned page before and during text recognition: a picture of type, then word boxes */
+.gm-scan {
+  position: relative;
+  width: min(100%, 420px);
+  margin: 0 auto;
+  padding: 34px 36px 60px;
+  background: #f3f1ea;
+  color: transparent;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+.gm-scan span {
+  position: relative;
+  display: inline-block;
+  color: transparent;
+  text-shadow: 0 0 1.2px rgb(28 25 23 / 0.9);
+}
+.gm-scan span::after {
+  content: "";
+  position: absolute;
+  inset: -1px -2px;
+  border: 1px solid rgb(37 99 235 / 0.75);
+  background: rgb(37 99 235 / 0.08);
+}
+.gm-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border-radius: 999px;
+  background: var(--g-surface);
+  box-shadow:
+    0 0 0 1px var(--g-line),
+    0 10px 26px -12px rgb(0 0 0 / 0.4);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.gm-notice__track {
+  width: 72px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--g-alt);
+  overflow: hidden;
+}
+.gm-notice__track i {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--g-progress);
+}
+
+/* the Save menu under the toolbar's Save button */
+.gm-menu {
+  display: grid;
+  width: max-content;
+  min-width: 260px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--g-surface);
+  box-shadow:
+    0 0 0 1px var(--g-line),
+    0 18px 44px -16px rgb(0 0 0 / 0.45);
+}
+html.dark .gm-menu {
+  box-shadow:
+    0 0 0 1px var(--g-line),
+    0 18px 44px -16px rgb(0 0 0 / 0.7);
+}
+.gm-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.gm-menu__item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--g-muted);
+}
+.gm-menu__item--on {
+  background: var(--g-alt);
+}
+.gm-menu__rule {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--g-line);
+}
+
+/* the status line under the page: progress, the page number, the sync state */
+.gm-status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  padding: 0 16px;
+  border-top: 1px solid var(--g-line);
+  flex: none;
+}
+.gm-track {
+  position: relative;
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--g-line);
+}
+.gm-track i {
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: var(--g-accent);
+}
+.gm-status__num {
+  color: var(--g-muted);
+  font-size: var(--meta);
+  white-space: nowrap;
+}
+
+/* the app's pills: the sync state */
+.gm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--g-progress) 16%, var(--g-surface));
+  color: var(--g-progress);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.gm-chip--wait {
+  background: color-mix(in oklab, var(--g-accent) 16%, var(--g-surface));
+  color: var(--g-accent);
+}
+.gm-chip--quiet {
+  background: var(--g-alt);
+  color: var(--g-muted);
+}
+
+/* the Highlights panel: one card a mark, with its note, its colors and its page */
+.gm-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--g-paper);
+}
+.gm-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--bar-h);
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--g-line);
+  font-weight: 600;
+  flex: none;
+}
+.gm-panel__head .gm-ctl {
+  margin-left: auto;
+}
+.gm-hlcard {
+  --c: var(--g-hl-yellow);
+  position: relative;
+  display: grid;
+  gap: 8px;
+  margin: 12px 12px 0;
+  padding: 12px 12px 12px 16px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--c) 26%, var(--g-surface));
+}
+html.dark .gm-hlcard {
+  background: color-mix(in oklab, var(--c) 14%, var(--g-surface));
+}
+.gm-hlcard::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 10px 0 0 10px;
+  background: var(--c);
+}
+.gm-hlcard--green {
+  --c: var(--g-hl-green);
+}
+.gm-hlcard--blue {
+  --c: var(--g-hl-blue);
+}
+.gm-hlcard--orange {
+  --c: var(--g-hl-orange);
+}
+.gm-hlcard__page {
+  color: var(--g-accent);
+  font-size: var(--meta);
+}
+.gm-hlcard__quote {
+  overflow-wrap: anywhere;
+}
+.gm-hlcard__note {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--g-ink) 6%, transparent);
+  font-style: italic;
+}
+.gm-hlcard__note--empty {
+  color: var(--g-subtle);
+}
+.gm-hlcard__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.gm-hlcard__foot i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.gm-hlcard__foot i.on {
+  box-shadow:
+    0 0 0 2px var(--g-surface),
+    0 0 0 3.5px var(--g-ink);
+}
+.gm-hlcard__foot svg {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  color: var(--g-muted);
+}
+
+/* the library's folder card and its buttons */
+.gm-folder {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(100%, 520px);
+  padding: 14px 16px;
+  border: 1px solid var(--g-line);
+  border-radius: 14px;
+  background: var(--g-surface);
+}
+.gm-folder > svg {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.gm-folder__name {
+  font-weight: 600;
+}
+.gm-folder__state {
+  color: var(--g-muted);
+  font-size: var(--meta);
+}
+.gm-folder__acts {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+.gm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--g-line);
+  border-radius: 8px;
+  background: var(--g-surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gm-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.gm-btn--primary {
+  border-color: transparent;
+  background: var(--g-primary);
+  color: var(--g-on-primary);
+}
+
+/* the folder itself: one small file a device, for one PDF */
+.gm-files {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 480px);
+}
+.gm-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--g-surface);
+  box-shadow: 0 0 0 1px var(--g-line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.gm-file svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--g-accent);
+}
+.gm-file span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gm-file em {
+  margin-left: auto;
+  color: var(--g-muted);
+  font-style: normal;
+  font-family: var(--g-font);
+  white-space: nowrap;
+}
+
+/* real marks of the folder services, in a row under the folder card */
+.gm-services {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+}
+.gm-services img {
+  width: 28px;
+  height: auto;
+}
+.gm-services span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+/* ---------------------------------------------------------------- the app frame (app-frame) */
+.app.gm-frame {
+  display: block;
+  margin-top: var(--s-7);
+  overflow: clip;
+  border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent);
+  border-radius: var(--r-lg);
+  background: var(--g-alt);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.5%) inset,
+    0 1px 2px rgb(0 0 0 / 0.05),
+    0 32px 64px -32px rgb(0 0 0 / 0.4);
+}
+html.dark .app.gm-frame {
+  border-color: color-mix(in oklab, var(--ink) 16%, transparent);
+  box-shadow: 0 32px 64px -32px rgb(0 0 0 / 0.8);
+}
+.gm-head {
+  margin-bottom: 0;
+}
+.gm-head p {
+  color: var(--muted);
+}
+@media (max-width: 1023px) {
+  .app.gm-frame {
+    margin-top: var(--s-6);
+  }
+  .gm-app--panel .gm-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .gm-app--panel .gm-pane--page {
+    max-height: 320px;
+  }
+  .gm-pane + .gm-pane {
+    border-left: 0;
+    border-top: 1px solid var(--g-line);
+  }
+}
+@media (max-width: 639px) {
+  .gm-app--panel .gm-pane--page {
+    display: none;
+  }
+  .gm-pane + .gm-pane {
+    border-top: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- statement */
+.gm-why {
+  padding-top: var(--s-8);
+}
+.gm-why .t-label {
+  margin-bottom: var(--s-6);
+}
+@media (max-width: 639px) {
+  .gm-why {
+    padding-top: var(--s-5);
+  }
+}
+
+/* ---------------------------------------------------------------- feature cards (2x2, open, two screens) */
+#features .panel {
+  --p-h: 280px;
+  background:
+    radial-gradient(
+      70% 90% at 12% 0%,
+      color-mix(in oklab, var(--ground-surface) 92%, white),
+      transparent 70%
+    ),
+    var(--ground-bg);
+}
+#features .stage > .at-corner {
+  --ax: 28px;
+  --ay: 28px;
+}
+#features .stage > .at-rise {
+  --ax: 36px;
+  --ay: 40px;
+}
+@media (max-width: 1023px) {
+  #features .panel {
+    --p-h: 300px;
+  }
+}
+@media (max-width: 639px) {
+  #features .panel {
+    --p-h: 260px;
+  }
+}
+/* the page excerpts in the panels: paper cut by the panel's right and bottom edges */
+.gm-sheet {
+  width: 420px;
+  padding: 26px 30px 80px;
+  background: #ffffff;
+  color: #1c1917;
+  border-radius: 8px 8px 0 0;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.07),
+    0 18px 40px -22px rgb(0 0 0 / 0.5);
+  font-family: var(--g-serif);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.gm-sheet p {
+  margin: 0 0 0.9em;
+}
+.gm-sheet p:last-child {
+  margin-bottom: 0;
+}
+.gm-sheet .gm-pop {
+  top: auto;
+  bottom: 34px;
+  height: 40px;
+}
+
+/* ---------------------------------------------------------------- the sync section (pinned chapters) */
+#sync .mo-pc__text .link {
+  margin-top: var(--s-2);
+  justify-self: start;
+}
+#sync .mo-pc__visual {
+  border-radius: var(--r-md);
+}
+#sync .mo-pc__visual > .gm-ui {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------------------------------------------------------------- questions */
+#faq .section-head {
+  margin-bottom: var(--s-5);
+}
+#faq .section-head p {
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- run it from source */
+.gm-term {
+  margin-top: var(--head-gap);
+  padding: 22px 28px;
+  border-radius: var(--r-lg);
+  background: var(--p-inv-bg);
+  color: var(--p-inv-ink);
+  font: 400 15px/1.85 var(--font-mono);
+  box-shadow: 0 18px 44px -28px rgb(0 0 0 / 0.5);
+}
+.gm-term code {
+  display: grid;
+  grid-template-columns: 1.4em minmax(0, 1fr);
+  gap: 0 0.4em;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.gm-term code i {
+  color: var(--p-inv-muted);
+  font-style: normal;
+  user-select: none;
+}
+.gm-platforms {
+  margin-top: var(--head-gap);
+}
+.gm-platforms .rows__value {
+  color: var(--muted);
+  font-family: var(--font-text);
+}
+@media (max-width: 639px) {
+  .gm-term {
+    padding: 18px 20px;
+    font-size: 13px;
+  }
+}
+
+/* the theme switch in the kit's bar: a word-shaped control like its other links */
+.gm-theme {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+}
+.gm-theme svg {
+  width: 18px;
+  height: 18px;
+}
+.gm-theme .gm-moon {
+  display: none;
+}
+html.dark .gm-theme .gm-sun {
+  display: none;
+}
+html.dark .gm-theme .gm-moon {
+  display: block;
+}
+.gm-gh {
+  display: inline-flex;
+  align-items: center;
+}
+.gm-gh img {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------------------------------------------------------------- the drawn windows' own look */
+/* the hero window: a window cut by the frame's right and bottom edges */
+.gm-piece {
+  border-radius: 14px 0 0 0;
+  overflow: hidden;
+  background: var(--g-paper);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.08),
+    0 30px 60px -28px rgb(0 0 0 / 0.5);
+}
+html.dark .gm-piece {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.1),
+    0 30px 60px -28px rgb(0 0 0 / 0.7);
+}
+.gm-sync {
+  background: var(--g-surface);
+  color: var(--g-ink);
+}
+.panel.gm-ui {
+  color: var(--g-ink);
+}
+/* the sync section's three pictures: the app's ground with its pieces centred on it */
+.gm-stage {
+  display: grid;
+  gap: var(--s-5);
+  place-content: center;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  padding: var(--s-5);
+  background: var(--g-alt);
+}
+.gm-stage .gm-folder {
+  width: min(100%, 460px);
+}
+.mo-pc__visual {
+  border: 1px solid var(--line);
+}
+
+/* the feature panels: pages large enough that the panel's own edges cut them */
+#features .gm-sheet {
+  width: 580px;
+  min-height: 560px;
+  padding: 32px 38px 140px;
+  font-size: 16px;
+}
+#features .gm-sheet .gm-pop {
+  top: auto;
+  bottom: auto;
+  top: 112px;
+  left: 38px;
+}
+#features .gm-scan {
+  width: 100%;
+  min-height: 400px;
+  padding: 44px 48px 80px;
+  font: 400 22px/2.1 var(--g-serif);
+}
+/* the selection toolbar sits over the line it works on, never on it */
+.gm-page .gm-pop {
+  top: -58px;
+  left: 20px;
+}
+
+/* the platform list: a name over its one line */
+.rows .rows__name small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+#start .gm-term + p {
+  margin-top: var(--s-5);
+}

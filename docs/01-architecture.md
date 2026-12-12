@@ -1,3 +1,8 @@
+---
+title: Architecture
+description: "How Glimmark works inside: the three app shells, the folder that stands in for a server, the data model, merge and sync, storage and text recognition."
+---
+
 # Glimmark — Architecture
 
 ## Repository layout
