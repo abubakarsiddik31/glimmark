@@ -188,3 +188,28 @@ describe("starting up", () => {
     expect(screen.queryByText(/can't store anything/i)).toBeNull();
   });
 });
+
+describe("without folder support (Firefox, Safari)", () => {
+  it("explains that folder sync needs Chrome or Edge, and still opens the library", async () => {
+    const adapter: PlatformAdapter = { platform: "web", pickPdfs: async () => [] };
+    render(<GlimmarkApp platform={adapter} />);
+    expect(await screen.findByText(/start your library|search your library/i)).toBeTruthy();
+    const card = screen.getByRole("region", { name: "Sync folder" });
+    expect(card.textContent).toContain(
+      "Folder sync needs Chrome or Edge on a computer; reading and highlighting still work, and the Android/Windows apps sync too.",
+    );
+    expect(screen.queryByRole("button", { name: "Choose folder" })).toBeNull();
+  });
+
+  it("shows no note when the host brings its own folder support", async () => {
+    const adapter: PlatformAdapter = {
+      platform: "windows",
+      pickPdfs: async () => [],
+      pickSyncFolder: async () => undefined,
+      restoreSyncFolder: async () => undefined,
+    };
+    render(<GlimmarkApp platform={adapter} />);
+    expect(await screen.findByRole("button", { name: "Choose folder" })).toBeTruthy();
+    expect(screen.queryByText(/needs Chrome or Edge/)).toBeNull();
+  });
+});

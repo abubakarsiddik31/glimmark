@@ -65,7 +65,9 @@ onMounted(() => {
           <a class="nav__link gm-gh" :href="repo"
             ><img :src="to('/assets/icons/github.svg')" alt="" class="ic-ink" />GitHub</a
           >
-          <a class="btn btn--primary" href="#start">Run it</a>
+          <a class="btn btn--primary" :href="to('/app/')" target="_blank" rel="noopener"
+            >Open the web app</a
+          >
         </div>
         <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
@@ -97,6 +99,9 @@ onMounted(() => {
                     <path class="m-arrow__stem" d="M1 6h8" />
                     <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" /></svg
                 ></a>
+                <a class="btn btn--secondary" :href="to('/app/')" target="_blank" rel="noopener"
+                  >Open the web app</a
+                >
                 <a class="btn btn--secondary" href="#sync">See how sync works</a>
               </div>
               <p class="hero__proof">

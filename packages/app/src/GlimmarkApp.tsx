@@ -677,6 +677,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           folderName={folder?.name}
           status={status}
           canPickFolder={!!platform.pickSyncFolder}
+          folderSyncUnsupported={platform.platform === "web" && !platform.pickSyncFolder}
           onAdd={() => void add()}
           onOpen={(e) => void openEntry(e)}
           elsewhere={elsewhere}
