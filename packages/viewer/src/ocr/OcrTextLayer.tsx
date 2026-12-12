@@ -58,6 +58,8 @@ export const OcrTextLayer = forwardRef<HTMLDivElement, Props>(function OcrTextLa
               }}
             >
               {word.text}
+              {/* Carries the space between words into copied and highlighted text. */}
+              {i < words.length - 1 && <i className="gm-ocr-gap"> </i>}
             </span>
           );
         })}

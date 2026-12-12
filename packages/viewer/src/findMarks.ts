@@ -31,7 +31,14 @@ export function markPage(
     return undefined;
   }
 
-  const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+  // Recognized pages hold a space after each word so selections read naturally; matches are
+  // counted on the words alone, joined by single spaces like the page text.
+  const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) =>
+      node.parentElement?.classList.contains("gm-ocr-gap")
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT,
+  });
   const nodes: { node: Text; start: number }[] = [];
   let joined = "";
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {

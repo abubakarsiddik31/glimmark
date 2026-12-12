@@ -243,3 +243,12 @@
   top: 0;
   transform-origin: 0 0;
 }
+
+/* The space after a word: out of flow, so it never changes the width the word is fitted to. */
+.gm-ocr-gap {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  font-style: normal;
+  white-space: pre;
+}
