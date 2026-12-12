@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Glimmark",
-  "version": "0.0.0",
-  "identifier": "app.glimmark",
+  "version": "0.1.0",
+  "identifier": "dev.glimmark.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -12,28 +12,43 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Glimmark",
-        "width": 1100,
+        "width": 1200,
         "height": 800,
         "minWidth": 480,
-        "minHeight": 480
+        "minHeight": 480,
+        "center": true,
+        "theme": null,
+        "dragDropEnabled": false,
+        "browserAcceleratorKeys": false,
+        "zoomHotkeysEnabled": false
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src blob:; object-src blob:; connect-src 'self' blob: ipc: http://ipc.localhost",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src blob:; object-src blob:; connect-src 'self' blob: ws://localhost:1420 http://localhost:1420 ipc: http://ipc.localhost"
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
-    "fileAssociations": [
-      {
-        "ext": ["pdf"],
-        "name": "PDF document",
-        "mimeType": "application/pdf",
-        "role": "Viewer"
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "publisher": "Abu Bakar Siddik",
+    "copyright": "Copyright (c) 2026 Abu Bakar Siddik",
+    "category": "Productivity",
+    "license": "MIT",
+    "licenseFile": "../../../LICENSE",
+    "shortDescription": "Highlight PDFs; highlights sync through your Google Drive folder",
+    "longDescription": "Glimmark is a PDF reader with highlights, notes and drawings. Highlights sync between your devices through a folder you choose in Google Drive, with no account and no server.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "installer-hooks.nsh",
+        "languages": ["English"],
+        "compression": "lzma"
       }
-    ]
+    }
   }
 }
