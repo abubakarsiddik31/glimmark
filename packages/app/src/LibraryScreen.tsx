@@ -196,7 +196,21 @@ export function LibraryScreen({
                     opening={opening === entry.id}
                     onOpen={onOpen}
                     onRename={onRename}
-                    onRemove={onRemove}
+                    onRemove={(removed) => {
+                      // The card is about to vanish with the keyboard focus on it: hand the
+                      // focus to a neighbour (or the search box) so nobody loses their place.
+                      const at = shown.findIndex((e) => e.id === removed.id);
+                      const next = shown[at + 1] ?? shown[at - 1];
+                      onRemove(removed);
+                      setTimeout(() => {
+                        const target = next
+                          ? document.querySelector<HTMLElement>(
+                              `[data-entry="${CSS.escape(next.id)}"] .gm-card-open`,
+                            )
+                          : document.getElementById(searchId);
+                        target?.focus();
+                      }, 0);
+                    }}
                   />
                 ))}
               </ul>
@@ -237,7 +251,7 @@ function Card({
         : `${highlights} ${highlights === 1 ? "highlight" : "highlights"}`;
 
   return (
-    <li className="gm-card" data-opening={opening || undefined}>
+    <li className="gm-card" data-entry={entry.id} data-opening={opening || undefined}>
       <button
         className="gm-card-open"
         onClick={() => onOpen(entry)}
