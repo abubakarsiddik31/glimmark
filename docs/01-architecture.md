@@ -148,6 +148,24 @@ sharing and account security. Optional end-to-end encryption of the JSON files i
 4. If a re-saved PDF has the same fingerprint, rects are exact. If the fingerprint differs (edited
    file), `quote+prefix+suffix` are used to attempt fuzzy re-anchoring (later).
 
+## Scanned PDFs (OCR)
+
+A PDF without a text layer is detected by sampling pages (images, no text). The reader then offers
+"Recognize text", which runs [tesseract.js](https://github.com/naptha/tesseract.js) in a Web Worker,
+lazy-loaded so it never touches the initial bundle. The worker, wasm core and English model are
+served from the app's own origin (`glimmarkOcrAssets` Vite plugin, `/ocr/`), so it works offline and
+contacts no third party.
+
+- **Engine behind an interface.** `OcrEngine` (viewer package) takes a page bitmap and returns words with
+  boxes normalized to the page. A shell can supply another engine through `PlatformAdapter.createOcrEngine`.
+- **Same text everywhere.** Recognized words live in `LoadedPdf.ocr`. `getPageText` and `findInPdf`
+  return them for recognized pages, and the page view draws them as an invisible, selectable layer
+  laid out in page orientation and turned with the page, so selection, highlight, find and read
+  aloud behave as on a normal page. Highlights keep the normalized-rect model and are unchanged.
+- **Progressive.** Pages nearest the reader are recognized first; a progress notice has Cancel.
+- **Local only.** Results are cached per fingerprint and page in IndexedDB (`ocr` store) and are
+  never written to the sync folder. Highlights made on recognized text still sync and merge as usual.
+
 ## Fallback if Android can't write to Drive folders
 
 Write highlights into the PDF as standard annotations and save the PDF back through the file picker

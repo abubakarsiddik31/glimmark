@@ -13,28 +13,29 @@ Warm paper, ink-colored UI, marker-colored highlights. The page is the interface
 
 The reader follows the toolbar of Microsoft Edge's built-in PDF viewer.
 
-| Edge feature                                 | Glimmark    | Notes                                                           |
-| -------------------------------------------- | ----------- | --------------------------------------------------------------- |
-| Table of contents                            | Done        | Left sidebar, Contents tab                                      |
-| Page thumbnails                              | Done        | Left sidebar, Pages tab                                         |
-| Page number box and total                    | Done        | `Ctrl G` focuses it                                             |
-| Zoom out / in, percent menu                  | Done        | Presets 50–400 %, `Ctrl +/−/0`, `Ctrl`+wheel, pinch             |
-| Fit to width / fit to page                   | Done        | Default is fit to width, remembered                             |
-| Rotate                                       | Done        | `Ctrl [` and `Ctrl ]`; highlights turn with the page            |
-| Page view: one page / two pages / cover page | Done        | Remembered                                                      |
-| Find in document, match case                 | Done        | `Ctrl F`; all matches marked, current one emphasised            |
-| Highlight (color menu)                       | Done        | Select text; marks as soon as you release                       |
-| Draw (color, thickness)                      | Done        | Pen on the page, stored as strokes that sync                    |
-| Add text (color, size)                       | Done        | Click the page; drag to move; click to edit                     |
-| Erase                                        | Done        | Click or drag over any mark                                     |
-| Read aloud (voice, speed)                    | Done        | Browser speech voices; follows page by page                     |
-| Save, Save as                                | Done        | Writes highlights and drawings into a copy of the PDF; `Ctrl S` |
-| Print                                        | Done        | Prints the copy with marks; `Ctrl P`                            |
-| Full screen                                  | Done        | Focus mode hides the bars                                       |
-| Underline, strikethrough                     | Extra       | On the selection toolbar                                        |
-| Notes on highlights, margin list             | Extra       | Highlights panel                                                |
-| Ask Copilot                                  | Not planned | Needs an AI service and account                                 |
-| Forms and signatures                         | Later       | Fill form fields, sign                                          |
+| Edge feature                                 | Glimmark    | Notes                                                                                                                             |
+| -------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Table of contents                            | Done        | Left sidebar, Contents tab                                                                                                        |
+| Page thumbnails                              | Done        | Left sidebar, Pages tab                                                                                                           |
+| Page number box and total                    | Done        | `Ctrl G` focuses it                                                                                                               |
+| Zoom out / in, percent menu                  | Done        | Presets 50–400 %, `Ctrl +/−/0`, `Ctrl`+wheel, pinch                                                                               |
+| Fit to width / fit to page                   | Done        | Default is fit to width, remembered                                                                                               |
+| Rotate                                       | Done        | `Ctrl [` and `Ctrl ]`; highlights turn with the page                                                                              |
+| Page view: one page / two pages / cover page | Done        | Remembered                                                                                                                        |
+| Find in document, match case                 | Done        | `Ctrl F`; all matches marked, current one emphasised                                                                              |
+| Highlight (color menu)                       | Done        | Select text; marks as soon as you release                                                                                         |
+| Draw (color, thickness)                      | Done        | Pen on the page, stored as strokes that sync                                                                                      |
+| Add text (color, size)                       | Done        | Click the page; drag to move; click to edit                                                                                       |
+| Erase                                        | Done        | Click or drag over any mark                                                                                                       |
+| Read aloud (voice, speed)                    | Done        | Browser speech voices; follows page by page                                                                                       |
+| Save, Save as                                | Done        | Writes highlights and drawings into a copy of the PDF; `Ctrl S`                                                                   |
+| Print                                        | Done        | Prints the copy with marks; `Ctrl P`                                                                                              |
+| Full screen                                  | Done        | Focus mode hides the bars                                                                                                         |
+| Underline, strikethrough                     | Extra       | On the selection toolbar                                                                                                          |
+| Notes on highlights, margin list             | Extra       | Highlights panel                                                                                                                  |
+| Scanned PDFs (OCR)                           | Extra       | Banner offers "Recognize text"; selection, highlight, find and read aloud then work on scanned pages. Runs on the device, offline |
+| Ask Copilot                                  | Not planned | Needs an AI service and account                                                                                                   |
+| Forms and signatures                         | Later       | Fill form fields, sign                                                                                                            |
 
 ## Screens
 
