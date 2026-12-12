@@ -1,12 +1,12 @@
-import { GlimmarkApp, browserPickPdfs, type PlatformAdapter } from "@glimmark/app";
+import { Capacitor } from "@capacitor/core";
+import { GlimmarkApp } from "@glimmark/app";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { createPlatform } from "./platform";
+import { installAndroidShell } from "./shell";
 
-// M5 replaces this with a native adapter: Storage Access Framework folder picker, file intents.
-const platform: PlatformAdapter = {
-  platform: "android",
-  pickPdfs: browserPickPdfs,
-};
+if (Capacitor.isNativePlatform()) installAndroidShell();
+const platform = createPlatform();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
