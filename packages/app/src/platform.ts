@@ -21,6 +21,24 @@ export interface SyncFolder {
   state(): Promise<"ready" | "needs-permission">;
   /** Must be called from a click or tap. Resolves true when access is granted. */
   requestAccess(): Promise<boolean>;
+  /**
+   * Optional: hosts that can see the folder change on disk (another device's file just arrived)
+   * call `listener` so the app syncs at once instead of at the next periodic sync.
+   * Returns a function that stops listening.
+   */
+  onChange?(listener: () => void): () => void;
+}
+
+/**
+ * Where files the reader produces go: a PDF saved with its marks, the original, a Markdown list
+ * of highlights, a print job. Optional: without it the browser's own save dialog, downloads and
+ * print dialog are used, which a native shell may not have.
+ */
+export interface ExportHandler {
+  /** Let the reader choose where to save. Resolves false when they cancel. */
+  save(bytes: Uint8Array, filename: string, type: string): Promise<boolean>;
+  /** Print a PDF. Falls back to the browser's print dialog when absent. */
+  print?(bytes: Uint8Array): Promise<void>;
 }
 
 /**
@@ -46,6 +64,8 @@ export interface PlatformAdapter {
    * (Tesseract in a Web Worker); a native shell can supply its own instead.
    */
   createOcrEngine?(): Promise<OcrEngine>;
+  /** Native save and print. Optional; see `ExportHandler`. */
+  exporter?: ExportHandler;
 }
 
 /** Wrap a browser `File` as a `PickedPdf`. */

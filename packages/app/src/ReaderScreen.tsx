@@ -35,11 +35,12 @@ import { Keyboard, Minimize2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ContentsPanel, type SideTab } from "./ContentsPanel";
 import { isQuotaError, OUT_OF_SPACE } from "./errors";
-import { downloadBytes, downloadText, printPdf, saveAs } from "./exporting";
+import { downloadText, exportFile, printPdf, saveAs } from "./exporting";
 import { FindBar } from "./FindBar";
 import { HighlightsPanel } from "./HighlightsPanel";
 import { resolveKey, typingTarget, type KeyAction } from "./keymap";
 import { stepPage } from "./navigation";
+import type { ExportHandler } from "./platform";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { ScanBanner } from "./ScanBanner";
 import { SelectionToolbar } from "./SelectionToolbar";
@@ -64,6 +65,8 @@ interface Props {
   folderName?: string;
   /** Host-provided text recognition; the shared browser engine is used when absent. */
   createOcrEngine?: OcrEngineFactory;
+  /** Host-provided save and print; the browser's own are used when absent. */
+  exporter?: ExportHandler;
   toast: ToastApi;
   onBack(): void;
   /** The reader moved: the page and how far down it (0..1). */
@@ -83,6 +86,7 @@ export function ReaderScreen({
   pdf,
   folderName,
   createOcrEngine,
+  exporter,
   toast,
   onBack,
   onPosition,
@@ -493,21 +497,28 @@ export function ReaderScreen({
 
   function save() {
     attempt("save the PDF", async () => {
-      if (await saveAs(await annotatedBytes(), entry.name)) toast.show("Saved");
+      if (await saveAs(await annotatedBytes(), entry.name, exporter)) toast.show("Saved");
     });
   }
   function print() {
-    attempt("print the PDF", async () => printPdf(await annotatedBytes()));
+    attempt("print the PDF", async () => printPdf(await annotatedBytes(), exporter));
   }
   function downloadOriginal() {
     attempt("download the PDF", async () => {
       const original = await storage.getPdf(entry.id);
-      if (original) downloadBytes(original, `${entry.name}.pdf`);
+      if (original) await exportFile(original, `${entry.name}.pdf`, "application/pdf", exporter);
     });
   }
   const downloadHighlights = () => {
     if (doc)
-      downloadText(highlightsToMarkdown({ ...doc, title: entry.name }), `${entry.name} highlights`);
+      attempt("save the highlights", () =>
+        downloadText(
+          highlightsToMarkdown({ ...doc, title: entry.name }),
+          `${entry.name} highlights`,
+          "md",
+          exporter,
+        ),
+      );
   };
 
   const toggleFocus = () => {

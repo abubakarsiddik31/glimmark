@@ -1,3 +1,5 @@
+import type { ExportHandler } from "./platform";
+
 const safeName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, "_").trim() || "document";
 
 function toBlob(bytes: Uint8Array, type: string): Blob {
@@ -27,8 +29,13 @@ type SavePicker = (options: {
  * "Save as": a file dialog where the browser has one, a download everywhere else.
  * Returns false if the user cancelled.
  */
-export async function saveAs(bytes: Uint8Array, name: string): Promise<boolean> {
+export async function saveAs(
+  bytes: Uint8Array,
+  name: string,
+  exporter?: ExportHandler,
+): Promise<boolean> {
   const filename = `${safeName(name)}.pdf`;
+  if (exporter) return exporter.save(bytes, filename, "application/pdf");
   const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
   if (!picker) {
     downloadBytes(bytes, filename);
@@ -49,12 +56,34 @@ export async function saveAs(bytes: Uint8Array, name: string): Promise<boolean> 
   }
 }
 
-export function downloadText(text: string, name: string, extension = "md"): void {
-  downloadBytes(new TextEncoder().encode(text), `${safeName(name)}.${extension}`, "text/markdown");
+/** Hand a file to the host's save dialog, or download it where the host has none. */
+export async function exportFile(
+  bytes: Uint8Array,
+  filename: string,
+  type: string,
+  exporter?: ExportHandler,
+): Promise<void> {
+  if (exporter) await exporter.save(bytes, filename, type);
+  else downloadBytes(bytes, filename, type);
+}
+
+export function downloadText(
+  text: string,
+  name: string,
+  extension = "md",
+  exporter?: ExportHandler,
+): Promise<void> {
+  return exportFile(
+    new TextEncoder().encode(text),
+    `${safeName(name)}.${extension}`,
+    "text/markdown",
+    exporter,
+  );
 }
 
 /** Print a PDF using a hidden frame, so the reader stays on screen. */
-export function printPdf(bytes: Uint8Array): void {
+export function printPdf(bytes: Uint8Array, exporter?: ExportHandler): void | Promise<void> {
+  if (exporter?.print) return exporter.print(bytes);
   const url = URL.createObjectURL(toBlob(bytes, "application/pdf"));
   const frame = document.createElement("iframe");
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";

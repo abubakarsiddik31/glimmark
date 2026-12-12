@@ -142,16 +142,23 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
       void manager.syncAll();
     };
     const interval = setInterval(trigger, BACKGROUND_SYNC_MS);
+    // A host that sees files change on disk syncs at once, without waiting for the interval.
+    const stopWatching = folder?.onChange?.(() => {
+      if (document.visibilityState === "hidden") return;
+      last = Date.now();
+      void manager.syncAll();
+    });
     document.addEventListener("visibilitychange", trigger);
     window.addEventListener("focus", trigger);
     window.addEventListener("online", trigger);
     return () => {
       clearInterval(interval);
+      stopWatching?.();
       document.removeEventListener("visibilitychange", trigger);
       window.removeEventListener("focus", trigger);
       window.removeEventListener("online", trigger);
     };
-  }, [manager, syncing]);
+  }, [manager, syncing, folder]);
 
   // --- Library facts: highlight counts and covers --------------------------------------------
   const lastSynced = status.kind === "idle" ? status.lastSynced : undefined;
@@ -405,7 +412,12 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
       void addFilesRef.current(pdfs, skipped);
     }, []),
   );
-  useEffect(() => platform.onOpenFiles?.((files) => void addFilesRef.current(files)), [platform]);
+  // Only once the library has loaded: files handed over before that would have nowhere to go.
+  useEffect(
+    () =>
+      session ? platform.onOpenFiles?.((files) => void addFilesRef.current(files)) : undefined,
+    [platform, session],
+  );
 
   // --- Remove (with undo) and rename ----------------------------------------------------------
   const commitRemoval = useCallback(
@@ -579,6 +591,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
               pdf={reading.pdf}
               folderName={folder?.name}
               createOcrEngine={platform.createOcrEngine}
+              exporter={platform.exporter}
               toast={notify}
               onBack={closeReader}
               onPosition={savePosition}
