@@ -360,12 +360,22 @@ class GlimmarkSafPlugin : Plugin() {
     /** Starts telling the web side (`folderChanged`) when the provider reports a change in the folder. */
     @PluginMethod
     fun watchFolder(call: PluginCall) = answer(call) {
-        val tree = uriParam(call)
+        startWatching(uriParam(call))
+        call.resolve()
+    }
+
+    /**
+     * Replaces the observer in one step. Calls run on a pool of threads, so two `watchFolder`
+     * calls in quick succession (the page subscribing again after a re-render) can overlap; without
+     * the lock both would register an observer and only the last would ever be removed, leaving
+     * a stray one that reports every change twice.
+     */
+    @Synchronized
+    private fun startWatching(tree: Uri) {
         stopWatching()
         watcher = storage.watch(tree) {
             execute { notifyListeners("folderChanged", JSObject().put("uri", tree.toString())) }
         }
-        call.resolve()
     }
 
     @PluginMethod
