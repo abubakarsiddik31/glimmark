@@ -7,6 +7,7 @@ import type {
   ReadingPosition,
   Rect,
 } from "./types";
+import { unrotateRect, type Rotation } from "./view";
 
 export const HIGHLIGHT_COLORS: readonly HighlightColor[] = [
   "yellow",
@@ -28,8 +29,13 @@ export interface BoxLike {
  * Convert on-screen selection rectangles into page-relative rectangles (0..1).
  * Tiny slivers are dropped and rectangles on the same text line are merged, so a selection
  * produces one rect per line instead of one per text run.
+ *
+ * `rotation` is how the page is shown on screen. Text runs are measured as displayed, so on a page
+ * turned 90 or 270 degrees a line runs top to bottom. The rectangles are turned back to the page's
+ * own orientation first, where lines are horizontal again, and merged there. The result is always
+ * in the page's own orientation, so the same words give the same highlight at every rotation.
  */
-export function normalizeRects(client: BoxLike[], page: BoxLike): Rect[] {
+export function normalizeRects(client: BoxLike[], page: BoxLike, rotation: Rotation = 0): Rect[] {
   if (page.width <= 0 || page.height <= 0) return [];
 
   const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -39,7 +45,7 @@ export function normalizeRects(client: BoxLike[], page: BoxLike): Rect[] {
       const y = clamp((r.top - page.top) / page.height);
       const right = clamp((r.left + r.width - page.left) / page.width);
       const bottom = clamp((r.top + r.height - page.top) / page.height);
-      return { x, y, w: right - x, h: bottom - y };
+      return unrotateRect({ x, y, w: right - x, h: bottom - y }, rotation);
     })
     .filter((r) => r.w > 0.002 && r.h > 0.002)
     .sort((a, b) => a.y - b.y);

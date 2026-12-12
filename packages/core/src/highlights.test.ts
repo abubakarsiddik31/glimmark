@@ -11,6 +11,8 @@ import {
 } from "./highlights";
 import { emptyDoc, mergeDocs } from "./merge";
 import type { NewAnnotation } from "./highlights";
+import { rotateRect, type Rotation } from "./view";
+import type { Rect } from "./types";
 
 const page = { left: 100, top: 50, width: 400, height: 800 };
 const base: Omit<NewAnnotation, "id"> = {
@@ -66,6 +68,79 @@ describe("normalizeRects", () => {
     expect(
       normalizeRects([{ left: 0, top: 0, width: 10, height: 10 }], { ...page, width: 0 }),
     ).toEqual([]);
+  });
+});
+
+describe("normalizeRects on a rotated page", () => {
+  // Three text lines in the page's own orientation, each made of several runs (as PDF.js emits).
+  const lines: Rect[][] = [
+    [
+      { x: 0.1, y: 0.2, w: 0.2, h: 0.02 },
+      { x: 0.3, y: 0.2005, w: 0.25, h: 0.019 },
+      { x: 0.56, y: 0.2, w: 0.3, h: 0.02 },
+    ],
+    [
+      { x: 0.1, y: 0.23, w: 0.4, h: 0.02 },
+      { x: 0.51, y: 0.23, w: 0.35, h: 0.02 },
+    ],
+    [{ x: 0.1, y: 0.26, w: 0.5, h: 0.02 }],
+  ];
+  const expected = [
+    { x: 0.1, y: 0.2, w: 0.76, h: 0.02 },
+    { x: 0.1, y: 0.23, w: 0.76, h: 0.02 },
+    { x: 0.1, y: 0.26, w: 0.5, h: 0.02 },
+  ];
+
+  /** What the browser would report when the page is shown turned by `rotation`. */
+  function displayed(rotation: Rotation) {
+    const turned = rotation % 180 !== 0;
+    const box = { left: 30, top: 20, width: turned ? 800 : 400, height: turned ? 400 : 800 };
+    const client = lines.flat().map((r) => {
+      const d = rotateRect(r, rotation);
+      return {
+        left: box.left + d.x * box.width,
+        top: box.top + d.y * box.height,
+        width: d.w * box.width,
+        height: d.h * box.height,
+      };
+    });
+    return { box, client };
+  }
+
+  it.each([0, 90, 180, 270] as const)(
+    "gives one rect per line, in page orientation, at %i degrees",
+    (rotation) => {
+      const { box, client } = displayed(rotation);
+      const rects = normalizeRects(client, box, rotation);
+      expect(rects).toHaveLength(3);
+      rects.forEach((r, i) => {
+        expect(r.x).toBeCloseTo(expected[i]!.x, 3);
+        expect(r.y).toBeCloseTo(expected[i]!.y, 3);
+        expect(r.w).toBeCloseTo(expected[i]!.w, 3);
+        expect(r.h).toBeCloseTo(expected[i]!.h, 3);
+      });
+    },
+  );
+
+  it("keeps two columns apart when their lines are level", () => {
+    const columns: Rect[] = [
+      { x: 0.1, y: 0.2, w: 0.35, h: 0.02 },
+      { x: 0.55, y: 0.2, w: 0.35, h: 0.02 },
+    ];
+    for (const rotation of [0, 90, 270] as const) {
+      const turned = rotation % 180 !== 0;
+      const box = { left: 0, top: 0, width: turned ? 800 : 400, height: turned ? 400 : 800 };
+      const client = columns.map((r) => {
+        const d = rotateRect(r, rotation);
+        return {
+          left: d.x * box.width,
+          top: d.y * box.height,
+          width: d.w * box.width,
+          height: d.h * box.height,
+        };
+      });
+      expect(normalizeRects(client, box, rotation)).toHaveLength(2);
+    }
   });
 });
 

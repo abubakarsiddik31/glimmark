@@ -1,4 +1,4 @@
-import { normalizeRects, unrotateRect, type Rect, type Rotation } from "@glimmark/core";
+import { normalizeRects, type Rect, type Rotation } from "@glimmark/core";
 
 export interface SelectionInfo {
   /** 1-based page the selection starts on. */
@@ -39,8 +39,8 @@ export function readSelection(root: HTMLElement, rotation: Rotation = 0): Select
       r.width < box.width * 0.995
     );
   });
-  // Rectangles are measured as displayed; store them in the page's own orientation.
-  const rects = normalizeRects(inside, box).map((r) => unrotateRect(r, rotation));
+  // Rectangles are measured as displayed; they come back merged per line in the page's own orientation.
+  const rects = normalizeRects(inside, box, rotation);
   if (rects.length === 0) return null;
 
   const bounds = range.getBoundingClientRect();
