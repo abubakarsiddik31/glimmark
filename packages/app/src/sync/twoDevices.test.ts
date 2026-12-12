@@ -168,4 +168,17 @@ describe("two devices through one real folder", () => {
     await pc.manager.syncAll();
     expect(pc.manager.getShelf().size).toBe(0);
   });
+
+  it("forgets another folder's shelf when the folder changes", async () => {
+    const folderA = new DiskFolder(dir);
+    const pc = device(folderA, "pc", [
+      { fingerprint: "fpB", name: "Novel.pdf", numPages: 3, page: 1, openedAt: 1 },
+    ]);
+    await pc.manager.syncAll();
+    const phone = device(folderA, "phone");
+    await phone.manager.syncAll();
+    expect(phone.manager.getShelf().size).toBe(1);
+    phone.manager.setFolder(new DiskFolder(await mkdtemp(join(tmpdir(), "glimmark-other-"))));
+    expect(phone.manager.getShelf().size).toBe(0);
+  });
 });
