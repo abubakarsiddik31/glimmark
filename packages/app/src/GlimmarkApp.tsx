@@ -83,6 +83,10 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
   const positionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const triedCovers = useRef(new Set<string>());
   const removeEntryRef = useRef<(entry: LibraryEntry) => void>(() => undefined);
+  const readingRef = useRef<typeof reading>(undefined);
+  useEffect(() => {
+    readingRef.current = reading;
+  });
 
   // --- Start up ------------------------------------------------------------------------------
   useEffect(() => {
@@ -282,7 +286,10 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
       const added: LibraryEntry[] = [];
       let alreadyThere = 0;
       let openAfter: { entry: LibraryEntry; pdf: LoadedPdf } | undefined;
-      const single = files.length === 1;
+      // A lone file is opened straight away, unless a document is open: then it only joins the
+      // library, so a stray drop never throws the reader out of what they are reading.
+      const single = files.length === 1 && readingRef.current === undefined;
+      let landed: LibraryEntry | undefined;
       const viewer = files.length > 0 ? await loadViewer() : undefined;
 
       for (const [i, file] of files.entries()) {
@@ -298,6 +305,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           if (existing) {
             unhide(existing.id);
             alreadyThere += 1;
+            landed = existing;
             if (single) openAfter = { entry: existing, pdf };
             else void pdf.close();
             continue;
@@ -320,6 +328,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           entriesRef.current = [...entriesRef.current, entry];
           setEntries((all) => [...all, entry]);
           added.push(entry);
+          landed = entry;
           void viewer!.renderCover(pdf).then(async (cover) => {
             if (!cover) return;
             await session.storage.putThumb(entry.id, cover).catch(() => undefined);
@@ -371,8 +380,10 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
         );
       }
       if (lines.length > 0) {
+        const open = landed && files.length === 1 ? landed : undefined;
         notify.show(lines.join(" "), {
           tone: failures.length > 0 || skipped.length > 0 ? "error" : undefined,
+          action: open ? { label: "Open", run: () => void openEntry(open) } : undefined,
         });
       } else notify.dismiss();
     },
