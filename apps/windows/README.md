@@ -99,6 +99,9 @@ CI builds the installer on every change (`.github/workflows/windows.yml`) and up
 - **The app starts but says `WebView2Loader.dll` is missing** (GNU toolchain builds only): the DLL must sit
   next to `glimmark.exe`. The installer ships it; for a bare `target
 elease` build, copy it from there.
+- **`error calling dlltool 'dlltool.exe': program not found`** (GNU toolchain): the build needs MinGW's
+  `dlltool` on `PATH`. Install the MSVC toolchain instead (`rustup default stable-x86_64-pc-windows-msvc`
+  with the Visual Studio Build Tools), which is what CI uses.
 - **The first `tauri build` is slow**: it compiles Tauri and embeds the app (about 15 MB of it is OCR data).
   Later builds are incremental. The NSIS tools are downloaded once by Tauri on first use.
 
@@ -169,7 +172,10 @@ the supported setup; it has not been run locally).
   the title bar follows the dark theme and the window title follows the document; scanned-PDF text
   recognition runs offline from the app's own origin; `Ctrl+W` and `F11` work.
 
-**Not exercised:** a clean-machine install, an actual Google Drive for desktop folder (a plain local
+**Not exercised in the desktop app:** the shared library and reading-position sync (the "On your other
+devices" shelf). That code is shared with the web app and was run against a real Google Drive for desktop
+folder (`G:\My Drive`) from the browser build, and is covered by two-device tests on disk; the Windows
+shell itself was not rebuilt for it. Also not exercised: a clean-machine install, an actual Google Drive for desktop folder (a plain local
 folder was used), dragging files from Explorer onto the window, "Open with" from Explorer's menu, the
 `Ctrl+O` and `F5` keys from a physical keyboard, whether the native watcher gets events on a Drive
 virtual drive, the MSVC toolchain, and `cargo fmt` and `clippy` (not installed on the build machine).
