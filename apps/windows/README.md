@@ -12,12 +12,15 @@ Thin Tauri shell around the shared React app in `packages/app`.
 ## First run
 
 ```powershell
-# from the repo root: create the Windows icon set from the 1024 px source
-pnpm --filter @glimmark/windows tauri icon ../../assets/icon-1024.png
-
 pnpm --filter @glimmark/windows tauri:dev     # run
 pnpm --filter @glimmark/windows tauri:build   # MSI + NSIS installer
 ```
+
+## Icons
+
+`src-tauri/icons/` holds the icons `tauri.conf.json` lists. They are generated from `assets/logo/*.svg` by
+`pnpm icons` (repo root). For the full Tauri set (Store logos, macOS `.icns`), run
+`pnpm --filter @glimmark/windows tauri icon ../../assets/icon-1024.png`.
 
 ## Status
 

@@ -1,4 +1,5 @@
-import { BookOpen, FolderSync, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { FolderSync, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { BrandMark } from "./BrandMark";
 import type { LibraryEntry } from "./storage";
 import type { SyncStatus } from "./sync/SyncManager";
 import { describeStatus } from "./sync/useSyncStatus";
@@ -48,7 +49,10 @@ export function LibraryScreen({
     <div className="gm-library">
       <div className="gm-library-inner">
         <header className="gm-lib-head">
-          <span className="gm-wordmark">Glimmark</span>
+          <span className="gm-wordmark">
+            <BrandMark size={28} />
+            Glimmark
+          </span>
           <span className="gm-spacer" />
           {entries.length > 0 && (
             <button className="gm-primary" onClick={onAdd}>
@@ -95,7 +99,7 @@ export function LibraryScreen({
 
         {entries.length === 0 ? (
           <div className="gm-empty">
-            <BookOpen size={40} strokeWidth={1.5} aria-hidden="true" />
+            <BrandMark size={72} />
             <h1>Start your library</h1>
             <p>Add a PDF from this device. Select text to highlight it.</p>
             <div className="gm-actions">

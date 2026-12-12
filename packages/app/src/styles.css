@@ -199,9 +199,24 @@ button svg {
 }
 
 .gm-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.gm-brandmark {
+  flex: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* the ink tile would vanish on the dark paper; give it a hairline */
+  .gm-brandmark-tile {
+    stroke: #4a433d;
+    stroke-width: 12px;
+  }
 }
 
 .gm-spacer {

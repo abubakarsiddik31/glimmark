@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 104" width="512" height="104" role="img" aria-label="Glimmark">
+  <title>Glimmark</title>
+  <g transform="scale(0.203125)">
+      <g transform="translate(-16 0)">      <mask id="gm-page" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+        <rect width="512" height="512" fill="#fff"/>
+        <g transform="rotate(-4 256 330)"><path d="M92 388l40-96h300l-40 96z" fill="#000" stroke="#000" stroke-width="52" stroke-linejoin="round"/><rect x="0" y="380" width="512" height="200" fill="#000"/></g>
+      </mask>
+      <mask id="gm-swipe" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+        <rect width="512" height="512" fill="#fff"/>
+        <path d="M170 340h156" stroke="#000" stroke-width="22" stroke-linecap="round" transform="rotate(-4 256 330)"/>
+      </mask>
+      <g mask="url(#gm-page)">
+        <path d="M140 100h156l76 76v224a8 8 0 0 1-8 8H140a8 8 0 0 1-8-8V108a8 8 0 0 1 8-8z" fill="none" stroke="#1C1917" stroke-width="24" stroke-linejoin="round"/>
+        <path d="M296 100v68a8 8 0 0 0 8 8h68z" fill="#1C1917"/>
+        <path d="M170 212h96M170 256h64" stroke="#1C1917" stroke-width="22" stroke-linecap="round" fill="none"/>
+      </g>
+      <g mask="url(#gm-swipe)"><g transform="rotate(-4 256 330)"><path d="M92 388l40-96h300l-40 96z" fill="#1C1917" stroke="#1C1917" stroke-width="20" stroke-linejoin="round"/></g></g>
+      <path d="M424 200q0 38 38 38q-38 0-38 38q0-38-38-38q38 0 38-38z" fill="#1C1917"/>
+      </g>
+  </g>
+  <g transform="translate(130 12)">
+    <g fill="none" stroke="#1C1917" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M59.4 20.2A31 31 0 1 0 65 38H42"/>
+      <path d="M84 6V70"/>
+      <path d="M103 30V70"/>
+      <path d="M122 30V70M122 41A11 11 0 0 1 144 41V70M144 41A11 11 0 0 1 166 41V70"/>
+      <path d="M185 30V70M185 41A11 11 0 0 1 207 41V70M207 41A11 11 0 0 1 229 41V70"/>
+      <circle cx="268" cy="50" r="20"/>
+      <path d="M288 30V70"/>
+      <path d="M307 30V70M307 46A16 16 0 0 1 323 30"/>
+      <path d="M342 6V70M370 30L342 56M352 47L372 70"/>
+    </g>
+    <path d="M103-5q0 13 13 13q-13 0-13 13q0-13-13-13q13 0 13-13z" fill="#1C1917"/>
+  </g>
+</svg>

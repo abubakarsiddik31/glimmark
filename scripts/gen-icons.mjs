@@ -1,68 +1,189 @@
-// Generates placeholder app icons (indigo tile with a gold highlighter stroke). No dependencies.
-// Replace with real artwork later; `pnpm --filter @glimmark/windows tauri icon assets/icon-1024.png`
-// then produces the Windows icon set from the 1024 px source.
-import { deflateSync } from "node:zlib";
-import { mkdirSync, writeFileSync } from "node:fs";
+// Regenerates every raster brand asset from the SVG sources in assets/logo/.
+//
+//   pnpm icons
+//
+// Uses @napi-rs/canvas (Skia bindings with prebuilt binaries; already installed through jsdom). Run it after editing an SVG in
+// assets/logo/; the generated PNG/ICO files are committed so contributors never have to run it.
+import { createRequire } from "node:module";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const INDIGO = [0x2b, 0x3a, 0x67];
-const GOLD = [0xf5, 0xb7, 0x00];
-const PAPER = [0xfa, 0xf8, 0xf4];
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const at = (...p) => join(root, ...p);
 
-function crc32(buf) {
-  let c,
-    crc = 0xffffffff;
-  for (let n = 0; n < buf.length; n++) {
-    c = (crc ^ buf[n]) & 0xff;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    crc = (crc >>> 8) ^ c;
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
-function chunk(type, data) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const td = Buffer.concat([Buffer.from(type), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(td));
-  return Buffer.concat([len, td, crc]);
-}
-
-function png(size) {
-  const raw = Buffer.alloc((size * 4 + 1) * size);
-  const stroke = { x0: 0.22, x1: 0.78, y0: 0.56, y1: 0.7 };
-  const line = { x0: 0.22, x1: 0.6, y0: 0.34, y1: 0.4 };
-  for (let y = 0; y < size; y++) {
-    raw[y * (size * 4 + 1)] = 0;
-    for (let x = 0; x < size; x++) {
-      const fx = x / size,
-        fy = y / size;
-      let c = INDIGO;
-      if (fx >= line.x0 && fx <= line.x1 && fy >= line.y0 && fy <= line.y1) c = PAPER;
-      if (fx >= stroke.x0 && fx <= stroke.x1 && fy >= stroke.y0 && fy <= stroke.y1) c = GOLD;
-      const i = y * (size * 4 + 1) + 1 + x * 4;
-      raw[i] = c[0];
-      raw[i + 1] = c[1];
-      raw[i + 2] = c[2];
-      raw[i + 3] = 255;
+function loadCanvas() {
+  // Resolve normally; fall back to pnpm's hoisted store if it is only a transitive dependency.
+  for (const from of [import.meta.url, join(root, "node_modules/.pnpm/node_modules/")]) {
+    try {
+      return createRequire(from)("@napi-rs/canvas");
+    } catch {
+      /* try the next location */
     }
   }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 6;
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
+  throw new Error("@napi-rs/canvas not found. Run `pnpm install` first.");
+}
+const { createCanvas, loadImage } = loadCanvas();
+
+const INK = "#292524";
+const PAPER = "#FBF9F4";
+
+const read = (p) => readFileSync(at(p), "utf8");
+const svg = (body, view = "0 0 512 512") =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" width="512" height="512">${body}</svg>`;
+
+/** The mark without its rounded tile, for re-framing (maskable, adaptive, full-bleed). */
+function markContent(file = "assets/logo/glimmark-mark.svg") {
+  return read(file)
+    .replace(/<svg[^>]*>/, "")
+    .replace("</svg>", "")
+    .replace(/<title>.*?<\/title>/, "")
+    .replace(/<rect[^>]*rx="112"[^>]*\/>/, "");
 }
 
-mkdirSync("assets", { recursive: true });
-mkdirSync("apps/web/public", { recursive: true });
-writeFileSync("assets/icon-1024.png", png(1024));
-writeFileSync("apps/web/public/icon-192.png", png(192));
-writeFileSync("apps/web/public/icon-512.png", png(512));
-console.log("icons written");
+function reframe(content, { scale, background, radius = 0 }) {
+  const bg = background
+    ? `<rect width="512" height="512" rx="${radius}" fill="${background}"/>`
+    : "";
+  return svg(
+    `${bg}<g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${content}</g>`,
+  );
+}
+
+async function raster(svgText, size) {
+  const img = await loadImage(Buffer.from(svgText));
+  const canvas = createCanvas(size, size);
+  canvas.getContext("2d").drawImage(img, 0, 0, size, size);
+  return canvas.toBuffer("image/png");
+}
+
+/** PNG-in-ICO container (Vista+; every browser and Windows version we target reads it). */
+function ico(pngs) {
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(pngs.length, 4);
+  let offset = 6 + pngs.length * 16;
+  const dir = pngs.map(({ size, data }) => {
+    const e = Buffer.alloc(16);
+    e[0] = size >= 256 ? 0 : size;
+    e[1] = size >= 256 ? 0 : size;
+    e.writeUInt16LE(1, 4);
+    e.writeUInt16LE(32, 6);
+    e.writeUInt32LE(data.length, 8);
+    e.writeUInt32LE(offset, 12);
+    offset += data.length;
+    return e;
+  });
+  return Buffer.concat([header, ...dir, ...pngs.map((p) => p.data)]);
+}
+
+function out(path, data) {
+  mkdirSync(dirname(at(path)), { recursive: true });
+  writeFileSync(at(path), data);
+  console.log("wrote", path);
+}
+
+const tile = read("assets/logo/glimmark-mark.svg");
+const favicon = read("assets/logo/glimmark-favicon.svg");
+const content = markContent();
+
+// Full-bleed square on solid ink: maskable (safe zone = inner 80 %) and iOS (the OS rounds the corners).
+const bleed = reframe(content, { scale: 0.86, background: INK });
+
+// Master
+out("assets/icon-1024.png", await raster(tile, 1024));
+
+// Web: PWA, favicon, Apple touch icon
+out("apps/web/public/icon-192.png", await raster(tile, 192));
+out("apps/web/public/icon-512.png", await raster(tile, 512));
+out("apps/web/public/icon-maskable-512.png", await raster(bleed, 512));
+out("apps/web/public/apple-touch-icon.png", await raster(bleed, 180));
+out("apps/web/public/favicon.svg", favicon);
+out(
+  "apps/web/public/favicon.ico",
+  ico(
+    await Promise.all(
+      [16, 32, 48].map(async (size) => ({ size, data: await raster(favicon, size) })),
+    ),
+  ),
+);
+
+// Android (Capacitor): `npx @capacitor/assets generate` reads apps/mobile/resources/
+out("apps/mobile/resources/icon-only.png", await raster(tile, 1024));
+out(
+  "apps/mobile/resources/icon-foreground.png",
+  await raster(reframe(content, { scale: 0.62 }), 1024),
+);
+out(
+  "apps/mobile/resources/icon-background.png",
+  await raster(svg(`<rect width="512" height="512" fill="${INK}"/>`), 1024),
+);
+
+// Windows (Tauri): the files tauri.conf.json lists. `tauri icon assets/icon-1024.png` would add the rest.
+const t = "apps/windows/src-tauri/icons";
+out(`${t}/32x32.png`, await raster(favicon, 32));
+out(`${t}/128x128.png`, await raster(tile, 128));
+out(`${t}/128x128@2x.png`, await raster(tile, 256));
+out(`${t}/icon.png`, await raster(tile, 512));
+out(
+  `${t}/icon.ico`,
+  ico(
+    await Promise.all(
+      [16, 24, 32, 48, 64, 128, 256].map(async (size) => ({
+        size,
+        data: await raster(size <= 32 ? favicon : tile, size),
+      })),
+    ),
+  ),
+);
+
+// GitHub social preview, 1280 x 640
+async function socialPreview() {
+  const W = 1280;
+  const H = 640;
+  const canvas = createCanvas(W, H);
+  const g = canvas.getContext("2d");
+  g.fillStyle = PAPER;
+  g.fillRect(0, 0, W, H);
+
+  // a large soft marker swipe behind the right-hand mark
+  g.save();
+  g.translate(980, 350);
+  g.rotate((-4 * Math.PI) / 180);
+  g.fillStyle = "#FBDA83";
+  g.globalAlpha = 0.32;
+  g.beginPath();
+  g.moveTo(-230, 120);
+  g.lineTo(-190, 10);
+  g.lineTo(270, 10);
+  g.lineTo(230, 120);
+  g.closePath();
+  g.fill();
+  g.restore();
+
+  const plain = await loadImage(readFileSync(at("assets/logo/glimmark-mark-plain.svg")));
+  g.drawImage(plain, 800, 120, 400, 400);
+
+  const word = await loadImage(readFileSync(at("assets/logo/glimmark-wordmark.svg")));
+  g.drawImage(word, 88, 150, 580, (580 * 104) / 512);
+
+  const stack = '"Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif';
+  g.fillStyle = "#292524";
+  g.font = `600 40px ${stack}`;
+  g.fillText("Highlight PDFs on any device.", 92, 356);
+  g.fillStyle = "#57534E";
+  g.font = `400 31px ${stack}`;
+  g.fillText("Highlights sync through a folder in your", 92, 412);
+  g.fillText("own Google Drive. No account, no server.", 92, 456);
+
+  // marker palette strip
+  const colors = ["#FBDA83", "#B5D99C", "#8DBBFF", "#E4938E", "#F2B880"];
+  colors.forEach((c, i) => {
+    g.fillStyle = c;
+    g.fillRect((W / colors.length) * i, H - 14, W / colors.length, 14);
+  });
+  return canvas.toBuffer("image/png");
+}
+out("assets/social-preview.png", await socialPreview());
+
+console.log("done");

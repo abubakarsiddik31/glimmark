@@ -14,6 +14,12 @@ pnpm --filter @glimmark/mobile cap:add      # one time: generates apps/mobile/an
 pnpm --filter @glimmark/mobile android      # builds web assets, syncs, opens Android Studio
 ```
 
+## Icons
+
+`resources/` holds the source icons (`icon-only.png`, adaptive `icon-foreground.png` and `icon-background.png`),
+generated from `assets/logo/*.svg` by `pnpm icons` (repo root). After `cap:add`, turn them into the Android
+mipmaps with `npx @capacitor/assets generate --android`.
+
 ## Status
 
 The Capacitor config and web entry are scaffolded; the `android/` project has not been generated yet.
