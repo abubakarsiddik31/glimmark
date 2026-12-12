@@ -19,20 +19,85 @@ export interface LoadedPdf {
   ocr: OcrPages;
 }
 
-export async function loadPdf(data: Uint8Array): Promise<LoadedPdf> {
-  // PDF.js transfers the buffer to its worker, so hand it a copy.
-  const doc = await pdfjs.getDocument({ data: data.slice() }).promise;
-  const fingerprint = doc.fingerprints[0];
-  if (!fingerprint) throw new Error("PDF has no fingerprint");
-  const meta = (await doc.getMetadata().catch(() => undefined))?.info as
-    { Title?: string } | undefined;
-  return {
-    doc,
-    fingerprint,
-    numPages: doc.numPages,
-    title: meta?.Title || undefined,
-    ocr: new OcrPages(),
+/**
+ * Why a PDF could not be opened, in terms a reader can act on.
+ * - `password`: it is protected and needs a password.
+ * - `wrong-password`: a password was given but it is not the right one.
+ * - `invalid`: the file is not a PDF at all.
+ * - `damaged`: it looks like a PDF but its structure is broken or cut short.
+ * - `unknown`: anything else (for example the worker could not start).
+ */
+export type PdfLoadErrorKind = "password" | "wrong-password" | "invalid" | "damaged" | "unknown";
+
+export class PdfLoadError extends Error {
+  constructor(
+    readonly kind: PdfLoadErrorKind,
+    options?: { cause?: unknown },
+  ) {
+    super(kind, options);
+    this.name = "PdfLoadError";
+  }
+}
+
+/** PDF.js reports failures as exceptions with a `name`; turn them into a `PdfLoadError`. */
+export function classifyLoadError(error: unknown): PdfLoadError {
+  if (error instanceof PdfLoadError) return error;
+  const { name, code, message } = (error ?? {}) as {
+    name?: string;
+    code?: number;
+    message?: string;
   };
+  if (name === "PasswordException") {
+    // PDF.js: 1 = a password is needed, 2 = the one given was wrong.
+    return new PdfLoadError(code === 2 ? "wrong-password" : "password", { cause: error });
+  }
+  if (name === "InvalidPDFException") {
+    const notPdf = /header|not a pdf/i.test(message ?? "");
+    return new PdfLoadError(notPdf ? "invalid" : "damaged", { cause: error });
+  }
+  if (name === "FormatError" || name === "XRefParseException" || name === "MissingPDFException") {
+    return new PdfLoadError("damaged", { cause: error });
+  }
+  return new PdfLoadError("unknown", { cause: error });
+}
+
+export interface LoadOptions {
+  /** Password for a protected document. */
+  password?: string;
+}
+
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46]; // "%PDF"
+
+/** True when the first kilobyte holds "%PDF", which is where every PDF reader looks for it. */
+export function looksLikePdf(data: Uint8Array): boolean {
+  const head = data.subarray(0, 1024);
+  for (let i = 0; i + 4 <= head.length; i++) {
+    if (PDF_MAGIC.every((byte, j) => head[i + j] === byte)) return true;
+  }
+  return false;
+}
+
+/** Open a PDF. Throws a `PdfLoadError` whose `kind` says what went wrong. */
+export async function loadPdf(data: Uint8Array, options: LoadOptions = {}): Promise<LoadedPdf> {
+  if (!looksLikePdf(data)) throw new PdfLoadError("invalid");
+  try {
+    // PDF.js transfers the buffer to its worker, so hand it a copy.
+    const task = pdfjs.getDocument({ data: data.slice(), password: options.password });
+    const doc = await task.promise;
+    const fingerprint = doc.fingerprints[0];
+    if (!fingerprint) throw new PdfLoadError("damaged");
+    const meta = (await doc.getMetadata().catch(() => undefined))?.info as
+      { Title?: string } | undefined;
+    return {
+      doc,
+      fingerprint,
+      numPages: doc.numPages,
+      title: meta?.Title || undefined,
+      ocr: new OcrPages(),
+    };
+  } catch (error) {
+    throw classifyLoadError(error);
+  }
 }
 
 /** Size of the first page in PDF points, as the page itself is oriented. */

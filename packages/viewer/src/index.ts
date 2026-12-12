@@ -25,7 +25,12 @@ export {
   getOutline,
   getPageText,
   loadPdf,
+  looksLikePdf,
+  classifyLoadError,
+  PdfLoadError,
+  type LoadOptions,
   type LoadedPdf,
+  type PdfLoadErrorKind,
   type OutlineNode,
   type PageMatchCount,
 } from "./pdf";

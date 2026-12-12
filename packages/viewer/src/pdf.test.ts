@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { OcrPages } from "./ocr/pages";
-import { findInPdf, getPageText, type LoadedPdf } from "./pdf";
+import {
+  PdfLoadError,
+  classifyLoadError,
+  findInPdf,
+  getPageText,
+  loadPdf,
+  looksLikePdf,
+  type LoadedPdf,
+} from "./pdf";
 
 /** A document whose pages have embedded text `embedded[n - 1]`, and no more than that. */
 function fakePdf(embedded: string[], ocr = new OcrPages()): LoadedPdf {
@@ -55,5 +63,54 @@ describe("page text with recognized words", () => {
     const pdf = fakePdf([""]);
     pdf.ocr.set(1, ["Deep", "work", "matters"].map(word));
     expect(await findInPdf(pdf, "deep work", false)).toEqual([{ page: 1, count: 1 }]);
+  });
+});
+
+const named = (name: string, extra: object = {}) =>
+  Object.assign(new Error("x"), { name, ...extra });
+
+describe("classifyLoadError", () => {
+  it("tells a missing password from a wrong one", () => {
+    expect(classifyLoadError(named("PasswordException", { code: 1 })).kind).toBe("password");
+    expect(classifyLoadError(named("PasswordException", { code: 2 })).kind).toBe("wrong-password");
+  });
+
+  it("separates files that are not PDFs from damaged ones", () => {
+    const notPdf = Object.assign(new Error("No PDF header found"), { name: "InvalidPDFException" });
+    expect(classifyLoadError(notPdf).kind).toBe("invalid");
+    const cut = Object.assign(new Error("Invalid PDF structure."), { name: "InvalidPDFException" });
+    expect(classifyLoadError(cut).kind).toBe("damaged");
+    expect(classifyLoadError(named("FormatError")).kind).toBe("damaged");
+  });
+
+  it("keeps the original error and falls back to unknown", () => {
+    const boom = new Error("worker crashed");
+    const result = classifyLoadError(boom);
+    expect(result).toBeInstanceOf(PdfLoadError);
+    expect(result.kind).toBe("unknown");
+    expect(result.cause).toBe(boom);
+  });
+
+  it("passes a PdfLoadError through unchanged", () => {
+    const own = new PdfLoadError("password");
+    expect(classifyLoadError(own)).toBe(own);
+  });
+});
+
+describe("looksLikePdf", () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+
+  it("accepts the header, even after a little junk", () => {
+    expect(looksLikePdf(bytes("%PDF-1.7 ..."))).toBe(true);
+    expect(looksLikePdf(bytes("  junk %PDF-1.4"))).toBe(true);
+  });
+
+  it("rejects other files and empty ones", () => {
+    expect(looksLikePdf(bytes("Just some text"))).toBe(false);
+    expect(looksLikePdf(new Uint8Array())).toBe(false);
+  });
+
+  it("makes loadPdf fail fast with `invalid`", async () => {
+    await expect(loadPdf(bytes("not a pdf"))).rejects.toMatchObject({ kind: "invalid" });
   });
 });
