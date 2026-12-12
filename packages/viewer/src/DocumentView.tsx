@@ -1,5 +1,5 @@
 import { hitTestAnnotation, unrotatePoint, type Annotation, type Rotation } from "@glimmark/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PageView } from "./PageView";
 import { firstPageSize, type LoadedPdf } from "./pdf";
 import { readSelection, type SelectionInfo } from "./selection";
@@ -21,9 +21,12 @@ export interface DocumentViewProps {
   find?: FindOptions;
   /** Page to show when the document opens. */
   initialPage?: number;
+  /** How far down `initialPage` the reader was, 0..1. */
+  initialOffset?: number;
   /** Change `nonce` to scroll to `page`. */
   goTo?: { page: number; nonce: number };
-  onPageChange(page: number): void;
+  /** The page being read and how far down it (0..1) the reading line is. */
+  onPageChange(page: number, offset: number): void;
   /** The scale actually in use, which differs from `zoom` when fitting. */
   onScale(scale: number): void;
   /** Ctrl+wheel or a pinch asks for this scale. */
@@ -35,6 +38,54 @@ export interface DocumentViewProps {
 
 const GAP = 16;
 const PAD = 16;
+/** The reading line: this fraction of the way down the window. Pages are counted from there. */
+const PROBE = 0.35;
+const NONE: Annotation[] = [];
+
+interface Anchor {
+  page: number;
+  /** 0..1 down that page. */
+  offset: number;
+}
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+/** Which page the reading line is on, and how far down it. Pages are the container's children. */
+function readAnchor(root: HTMLElement): Anchor | undefined {
+  const kids = root.children;
+  if (kids.length === 0) return undefined;
+  const y = root.scrollTop + root.clientHeight * PROBE;
+  let lo = 0;
+  let hi = kids.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if ((kids[mid] as HTMLElement).offsetTop <= y) lo = mid;
+    else hi = mid - 1;
+  }
+  // Side by side pages share a top: report the first of the row.
+  while (
+    lo > 0 &&
+    (kids[lo - 1] as HTMLElement).offsetTop === (kids[lo] as HTMLElement).offsetTop
+  ) {
+    lo -= 1;
+  }
+  const el = kids[lo] as HTMLElement;
+  return {
+    page: Number(el.dataset.page),
+    offset: clamp01((y - el.offsetTop) / (el.offsetHeight || 1)),
+  };
+}
+
+/** Scroll so the reading line is on `anchor` again. Does nothing when it already is. */
+function applyAnchor(root: HTMLElement, anchor: Anchor): void {
+  const el = root.querySelector<HTMLElement>(`[data-page="${anchor.page}"]`);
+  if (!el) return;
+  const target = Math.max(
+    0,
+    Math.round(el.offsetTop + anchor.offset * el.offsetHeight - root.clientHeight * PROBE),
+  );
+  if (Math.abs(root.scrollTop - target) > 1) root.scrollTop = target;
+}
 
 export function DocumentView({
   pdf,
@@ -50,6 +101,7 @@ export function DocumentView({
   handlers,
   find,
   initialPage = 1,
+  initialOffset = 0,
   goTo,
   onPageChange,
   onScale,
@@ -59,15 +111,18 @@ export function DocumentView({
 }: DocumentViewProps) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const attach = useCallback((el: HTMLDivElement | null) => {
     rootRef.current = el;
     setRoot(el);
+    // Measure straight away so the first page is laid out at the right size, not at a placeholder.
+    if (el) setBox({ w: el.clientWidth, h: el.clientHeight });
   }, []);
-  const [box, setBox] = useState({ w: 0, h: 0 });
   const [sizes, setSizes] = useState<Record<number, { w: number; h: number }>>({});
-  const [firstSize, setFirstSize] = useState({ w: 612, h: 792 });
-  const reported = useRef(initialPage);
-  const restored = useRef(false);
+  const [firstSize, setFirstSize] = useState<{ w: number; h: number }>();
+  const reported = useRef<Anchor>({ page: initialPage, offset: initialOffset });
+  /** Where the reader is: kept current while they scroll, put back whenever the pages change size. */
+  const anchor = useRef<Anchor>({ page: initialPage, offset: initialOffset });
 
   useEffect(() => {
     let live = true;
@@ -77,18 +132,25 @@ export function DocumentView({
     };
   }, [pdf]);
 
-  // Track the visible area so "fit" zoom can follow it.
+  // Track the visible area so "fit" zoom follows it when a panel opens or the window is resized.
   useEffect(() => {
     if (!root) return;
-    const ro = new ResizeObserver(() => setBox({ w: root.clientWidth, h: root.clientHeight }));
+    const ro = new ResizeObserver(() => {
+      setBox((prev) =>
+        prev.w === root.clientWidth && prev.h === root.clientHeight
+          ? prev
+          : { w: root.clientWidth, h: root.clientHeight },
+      );
+    });
     ro.observe(root);
     return () => ro.disconnect();
   }, [root]);
 
   const columns = layout === "two" ? 2 : 1;
   const turned = rotation % 180 !== 0;
-  const pageW = turned ? firstSize.h : firstSize.w;
-  const pageH = turned ? firstSize.w : firstSize.h;
+  const first = firstSize ?? { w: 612, h: 792 };
+  const pageW = turned ? first.h : first.w;
+  const pageH = turned ? first.w : first.h;
   const fitWidth = Math.max(0.1, (box.w - PAD * 2 - GAP * (columns - 1)) / columns / pageW);
   const fitPage = Math.min(fitWidth, Math.max(0.1, (box.h - PAD * 2) / pageH));
   const scale =
@@ -96,6 +158,8 @@ export function DocumentView({
       (zoom.mode === "custom" ? zoom.scale : zoom.mode === "fit-width" ? fitWidth : fitPage) * 1000,
     ) / 1000;
   const scaleRef = useRef(scale);
+  // Pages are drawn once the area and the first page are measured, never at a placeholder size.
+  const ready = box.w > 0 && firstSize !== undefined;
 
   useEffect(() => {
     scaleRef.current = scale;
@@ -109,18 +173,31 @@ export function DocumentView({
     });
   }, []);
 
-  const scrollToPage = useCallback((page: number) => {
-    const container = rootRef.current;
-    const el = container?.querySelector<HTMLElement>(`[data-page="${page}"]`);
-    if (el && container) container.scrollTop = Math.max(0, el.offsetTop - PAD);
+  /** Remember where the reader is. Called after every scroll and every programmatic move. */
+  const remember = useCallback(() => {
+    const el = rootRef.current;
+    const at = el && readAnchor(el);
+    if (at) anchor.current = at;
+    return at;
   }, []);
 
-  // Restore position once, after the first layout.
-  useEffect(() => {
-    if (!root || restored.current || box.w === 0) return;
-    restored.current = true;
-    scrollToPage(initialPage);
-  }, [root, box.w, initialPage, scrollToPage]);
+  // Whenever pages change size (zoom, rotation, layout, a panel opening, a page being measured),
+  // keep the reader on the same spot. The first run restores the position from the last visit.
+  useLayoutEffect(() => {
+    if (!root || !ready) return;
+    applyAnchor(root, anchor.current);
+  }, [root, ready, scale, rotation, layout, cover, sizes, box.w]);
+
+  const scrollToPage = useCallback(
+    (page: number) => {
+      const container = rootRef.current;
+      const el = container?.querySelector<HTMLElement>(`[data-page="${page}"]`);
+      if (!el || !container) return;
+      container.scrollTop = Math.max(0, el.offsetTop - PAD);
+      remember();
+    },
+    [remember],
+  );
 
   useEffect(() => {
     if (goTo) scrollToPage(goTo.page);
@@ -128,21 +205,18 @@ export function DocumentView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goTo?.nonce]);
 
-  // Report the page the reader is on.
+  // Report the page the reader is on, and remember the spot.
   useEffect(() => {
-    if (!root) return;
+    if (!root || !ready) return;
     let frame = 0;
     const update = () => {
       frame = 0;
-      const probe = root.getBoundingClientRect().top + root.clientHeight * 0.35;
-      let current = 1;
-      for (const el of root.querySelectorAll<HTMLElement>("[data-page]")) {
-        if (el.getBoundingClientRect().top <= probe) current = Number(el.dataset.page);
-        else break;
-      }
-      if (current !== reported.current) {
-        reported.current = current;
-        onPageChange(current);
+      const at = remember();
+      if (!at) return;
+      const last = reported.current;
+      if (at.page !== last.page || Math.abs(at.offset - last.offset) >= 0.02) {
+        reported.current = at;
+        onPageChange(at.page, at.offset);
       }
     };
     const onScroll = () => {
@@ -153,7 +227,7 @@ export function DocumentView({
       root.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [root, onPageChange]);
+  }, [root, ready, remember, onPageChange]);
 
   // Turn text selection into highlight candidates.
   useEffect(() => {
@@ -186,6 +260,7 @@ export function DocumentView({
     const touches = new Map<number, { x: number; y: number }>();
     let startDistance = 0;
     let startScale = 1;
+    let pinchFrame = 0;
     const distance = () => {
       const [a, b] = [...touches.values()];
       return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
@@ -201,8 +276,12 @@ export function DocumentView({
     const move = (e: PointerEvent) => {
       if (!touches.has(e.pointerId)) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2 && startDistance > 0) {
-        onZoomTo(startScale * (distance() / startDistance));
+      if (touches.size === 2 && startDistance > 0 && !pinchFrame) {
+        // At most one zoom per frame, so a fast pinch doesn't queue up redraws.
+        pinchFrame = requestAnimationFrame(() => {
+          pinchFrame = 0;
+          if (startDistance > 0) onZoomTo(startScale * (distance() / startDistance));
+        });
       }
     };
     const up = (e: PointerEvent) => {
@@ -221,12 +300,17 @@ export function DocumentView({
       root.removeEventListener("pointermove", move);
       root.removeEventListener("pointerup", up);
       root.removeEventListener("pointercancel", up);
+      if (pinchFrame) cancelAnimationFrame(pinchFrame);
     };
   }, [root, onZoomTo]);
 
   const byPage = useMemo(() => {
     const map = new Map<number, Annotation[]>();
-    for (const a of annotations) map.set(a.page, [...(map.get(a.page) ?? []), a]);
+    for (const a of annotations) {
+      const list = map.get(a.page);
+      if (list) list.push(a);
+      else map.set(a.page, [a]);
+    }
     return map;
   }, [annotations]);
 
@@ -247,7 +331,7 @@ export function DocumentView({
     const pageEl = (e.target as HTMLElement).closest<HTMLElement>("[data-page]");
     if (!pageEl) return onAnnotationClick(undefined);
     const page = Number(pageEl.dataset.page);
-    const size = sizes[page] ?? firstSize;
+    const size = sizes[page] ?? first;
     const rect = pageEl.getBoundingClientRect();
     const at = unrotatePoint(
       { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height },
@@ -267,31 +351,34 @@ export function DocumentView({
       data-cover={cover}
       data-tool={tool}
       tabIndex={0}
-      aria-label="Document"
+      role="region"
+      aria-label="Document pages"
+      aria-busy={!ready}
       onClick={onClick}
       style={{ ["--gm-gap" as string]: `${GAP}px`, ["--gm-pad" as string]: `${PAD}px` }}
     >
-      {Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
-        <PageView
-          key={n}
-          pdf={pdf}
-          pageNumber={n}
-          scale={scale}
-          rotation={rotation}
-          size={sizes[n] ?? firstSize}
-          annotations={byPage.get(n) ?? []}
-          activeId={activeId}
-          editingId={editingId}
-          tool={tool}
-          pen={pen}
-          handlers={handlers}
-          find={find}
-          activeNth={find?.active?.page === n ? find.active.nth : undefined}
-          root={root}
-          onMeasured={onMeasured}
-          onFindActive={onFindActive}
-        />
-      ))}
+      {ready &&
+        Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
+          <PageView
+            key={n}
+            pdf={pdf}
+            pageNumber={n}
+            scale={scale}
+            rotation={rotation}
+            size={sizes[n] ?? first}
+            annotations={byPage.get(n) ?? NONE}
+            activeId={activeId}
+            editingId={editingId}
+            tool={tool}
+            pen={pen}
+            handlers={handlers}
+            find={find}
+            activeNth={find?.active?.page === n ? find.active.nth : undefined}
+            root={root}
+            onMeasured={onMeasured}
+            onFindActive={onFindActive}
+          />
+        ))}
     </div>
   );
 }
