@@ -109,15 +109,34 @@ describe("SyncManager", () => {
     const phone = device(folder, "phone");
     await phone.local.put(highlight("a", "phone", 1));
 
-    folder.failWith = Object.assign(new Error("denied"), { name: "NotAllowedError" });
+    folder.failWith = Object.assign(new Error("gone"), { name: "NotFoundError" });
     await phone.manager.syncAll();
     expect(phone.manager.getStatus()).toEqual({
       kind: "error",
-      message: "Glimmark lost access to the folder.",
+      message: "The sync folder can't be found.",
       lastSynced: undefined,
     });
 
     folder.failWith = undefined;
+    await phone.manager.syncAll();
+    expect(phone.manager.getStatus().kind).toBe("idle");
+  });
+
+  it("asks to reconnect when the browser takes the folder permission back", async () => {
+    const folder = new MemFolder();
+    const phone = device(folder, "phone");
+    await phone.local.put(highlight("a", "phone", 1));
+
+    folder.failWith = Object.assign(new Error("denied"), { name: "NotAllowedError" });
+    await phone.manager.syncAll();
+    expect(phone.manager.getStatus()).toEqual({ kind: "needs-permission" });
+
+    // Nothing is attempted until access is granted again.
+    folder.failWith = undefined;
+    await phone.manager.syncAll();
+    expect(phone.manager.getStatus()).toEqual({ kind: "needs-permission" });
+
+    phone.manager.setFolder(folder);
     await phone.manager.syncAll();
     expect(phone.manager.getStatus().kind).toBe("idle");
   });

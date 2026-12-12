@@ -90,6 +90,12 @@ export class SyncManager {
 
     // The folder may have been changed or removed while we were syncing.
     if (this.remote !== remote) return;
+    if (failures > 0 && lostAccess(failed)) {
+      // Nothing will work until the reader allows access again, so stop trying and ask.
+      this.remote = undefined;
+      this.setStatus({ kind: "needs-permission" });
+      return;
+    }
     if (failures === 0) {
       this.lastSynced = this.now();
       this.setStatus({ kind: "idle", lastSynced: this.lastSynced });
@@ -108,10 +114,15 @@ export class SyncManager {
   }
 }
 
+/** The browser took back its permission to use the folder. */
+function lostAccess(error: unknown): boolean {
+  const name = (error as { name?: string } | undefined)?.name;
+  return name === "NotAllowedError" || name === "SecurityError";
+}
+
 function describeError(error: unknown): string {
   const name = (error as { name?: string } | undefined)?.name;
-  if (name === "NotAllowedError" || name === "SecurityError")
-    return "Glimmark lost access to the folder.";
   if (name === "NotFoundError") return "The sync folder can't be found.";
+  if (name === "QuotaExceededError") return "The sync folder is full.";
   return "Can't reach the sync folder.";
 }
