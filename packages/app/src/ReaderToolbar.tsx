@@ -127,7 +127,7 @@ export function ReaderToolbar(p: Props) {
       <span className="gm-sep gm-hide-narrow" />
 
       <button
-        className="gm-ghost gm-tool"
+        className="gm-ghost gm-tool gm-hide-phone"
         onClick={p.onZoomOut}
         aria-label="Zoom out (Ctrl −)"
         title="Zoom out"
@@ -175,7 +175,7 @@ export function ReaderToolbar(p: Props) {
         )}
       </Popover>
       <button
-        className="gm-ghost gm-tool"
+        className="gm-ghost gm-tool gm-hide-phone"
         onClick={p.onZoomIn}
         aria-label="Zoom in (Ctrl +)"
         title="Zoom in"
@@ -319,6 +319,7 @@ export function ReaderToolbar(p: Props) {
       <Popover
         label="More tools"
         icon={<Ellipsis {...ICON} />}
+        caret={false}
         align="end"
         className="gm-only-narrow"
       >

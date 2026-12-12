@@ -812,6 +812,12 @@ export function ReaderScreen({
         />
       )}
 
+      {immersive && !focusMode && (
+        <div className="gm-page-pill" aria-hidden="true">
+          {page} / {pdf.numPages}
+        </div>
+      )}
+
       {focusMode && (
         <button className="gm-focus-exit" onClick={toggleFocus} aria-label="Exit focus mode">
           <Minimize2 size={18} strokeWidth={1.75} aria-hidden="true" />

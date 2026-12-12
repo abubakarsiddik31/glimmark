@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * An object URL for a document's cover image, or undefined while there is none. `revision`
- * changes when a cover has just been made, so the lookup is tried again.
+ * changes when a cover has just been made, so the lookup is tried again. A URL stays valid until
+ * the card goes away, so a refreshed cover never flashes a broken image.
  */
 export function useCoverUrl(
   id: string,
@@ -10,20 +11,28 @@ export function useCoverUrl(
   revision: number,
 ): string | undefined {
   const [found, setFound] = useState<{ id: string; url: string }>();
+  const made = useRef<string[]>([]);
 
   useEffect(() => {
-    let url: string | undefined;
     let live = true;
     void load(id).then((blob) => {
       if (!live || !blob) return;
-      url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(blob);
+      made.current.push(url);
       setFound({ id, url });
     });
     return () => {
       live = false;
-      if (url) URL.revokeObjectURL(url);
     };
   }, [id, load, revision]);
+
+  useEffect(() => {
+    const urls = made.current;
+    return () => {
+      for (const url of urls) URL.revokeObjectURL(url);
+      urls.length = 0;
+    };
+  }, []);
 
   return found?.id === id ? found.url : undefined;
 }

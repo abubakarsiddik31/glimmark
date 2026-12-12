@@ -232,7 +232,9 @@ function Card({
   const marks =
     highlights === undefined
       ? ""
-      : `${highlights} ${highlights === 1 ? "highlight" : "highlights"}`;
+      : highlights === 0
+        ? "No highlights"
+        : `${highlights} ${highlights === 1 ? "highlight" : "highlights"}`;
 
   return (
     <li className="gm-card" data-opening={opening || undefined}>
@@ -264,8 +266,8 @@ function Card({
           </span>
           <span className="gm-card-meta">
             Page {entry.page} of {entry.numPages}
-            {marks && <> · {marks}</>}
           </span>
+          {marks && <span className="gm-card-meta">{marks}</span>}
         </span>
       </button>
       <Popover
