@@ -1,18 +1,18 @@
-import {
-  GlimmarkApp,
-  browserPickPdfs,
-  browserFolderSupport,
-  type PlatformAdapter,
-} from "@glimmark/app";
+import { GlimmarkApp } from "@glimmark/app";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { tauriNative } from "./native";
+import { createOpenFilesHub, receiveLaunchedFiles } from "./pdfs";
+import { createWindowsPlatform } from "./platform";
+import { installWindowBehavior } from "./window";
 
-// M4 adds Tauri specifics: opening a PDF from the command line (file association).
-const platform: PlatformAdapter = {
-  platform: "windows",
-  pickPdfs: browserPickPdfs,
-  ...browserFolderSupport,
-};
+const hub = createOpenFilesHub();
+const platform = createWindowsPlatform(tauriNative, hub);
+
+// PDFs that came with the launch ("Open with Glimmark", the command line) and from a second copy
+// of the app. They wait in the hub until the library has loaded.
+void receiveLaunchedFiles(tauriNative, hub);
+installWindowBehavior(tauriNative, hub);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

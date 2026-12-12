@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { createExporter } from "./exporter";
+import { fakeNative } from "./testing";
+
+const bytes = new Uint8Array([1, 2, 3]);
+
+describe("exporter", () => {
+  it("saves through the native dialog and reports the choice", async () => {
+    const { native, calls } = fakeNative({
+      save_file: () => "C:\\Users\\sam\\Documents\\Résumé.pdf",
+    });
+    expect(await createExporter(native).save(bytes, "Résumé.pdf", "application/pdf")).toBe(true);
+    expect(calls[0]).toMatchObject({ command: "save_file" });
+    // Header values are ASCII: the name travels percent-encoded.
+    expect(calls[0]!.headers).toEqual({ "x-glimmark-name": "R%C3%A9sum%C3%A9.pdf" });
+    expect(decodeURIComponent(calls[0]!.headers!["x-glimmark-name"]!)).toBe("Résumé.pdf");
+  });
+
+  it("reports a cancelled dialog as not saved", async () => {
+    const { native } = fakeNative({ save_file: () => null });
+    expect(await createExporter(native).save(bytes, "a.pdf", "application/pdf")).toBe(false);
+  });
+
+  it("leaves printing to the page, which WebView2 handles with its own print preview", () => {
+    expect(createExporter(fakeNative().native).print).toBeUndefined();
+  });
+
+  it("passes failures on so the app can tell the reader", async () => {
+    const { native } = fakeNative({
+      save_file: () => {
+        throw { code: "full", message: "There is not enough space on the disk." };
+      },
+    });
+    await expect(
+      createExporter(native).save(bytes, "a.pdf", "application/pdf"),
+    ).rejects.toMatchObject({
+      name: "QuotaExceededError",
+    });
+  });
+});
