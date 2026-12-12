@@ -73,10 +73,17 @@ export function useGlimmarkDoc(storage: Storage, fingerprint: string, title?: st
       if (!current || incoming.fingerprint !== current.fingerprint) return;
       clock.observeDoc(incoming);
       const merged = mergeDocs(current, incoming);
-      if (docsEqual(merged, current)) return;
-      latest.current = merged;
+      const changed = !docsEqual(merged, current);
+      // `incoming` is what a sync just wrote to storage. If it lacks something we hold (an edit we
+      // saved while that sync was running and it then overwrote), storage is behind even though
+      // nothing changed on screen, so it must be saved again.
+      const storageBehind = !docsEqual(merged, incoming);
+      if (!changed && !storageBehind) return;
+      if (changed) {
+        latest.current = merged;
+        setDoc(merged);
+      }
       dirty.current = true;
-      setDoc(merged);
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, 250);
     },
