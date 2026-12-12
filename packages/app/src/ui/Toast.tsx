@@ -103,30 +103,41 @@ export function useToast(): ToastState {
 
 export function ToastView({ state }: { state: ToastState }) {
   const { toast, api, pause, resume } = state;
-  if (!toast) return null;
+  const error = toast?.tone === "error";
   return (
-    <div
-      key={toast.id}
-      className="gm-toast"
-      data-tone={toast.tone}
-      role={toast.tone === "error" ? "alert" : "status"}
-      onMouseEnter={pause}
-      onMouseLeave={resume}
-      onFocus={pause}
-      onBlur={resume}
-    >
-      <span>{toast.text}</span>
-      {toast.action && (
-        <button
-          className="gm-ghost"
-          onClick={() => {
-            toast.action?.run();
-            api.dismiss();
-          }}
+    <>
+      {/*
+        A live region only announces changes to something already on the page, so this one is
+        always rendered and the message is written into it. Errors announce themselves as alerts.
+      */}
+      <div className="gm-sr" role="status" aria-live="polite">
+        {toast && !error ? toast.text : ""}
+      </div>
+      {toast && (
+        <div
+          key={toast.id}
+          className="gm-toast"
+          data-tone={toast.tone}
+          role={error ? "alert" : undefined}
+          onMouseEnter={pause}
+          onMouseLeave={resume}
+          onFocus={pause}
+          onBlur={resume}
         >
-          {toast.action.label}
-        </button>
+          <span>{toast.text}</span>
+          {toast.action && (
+            <button
+              className="gm-ghost"
+              onClick={() => {
+                toast.action?.run();
+                api.dismiss();
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }

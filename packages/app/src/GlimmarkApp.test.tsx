@@ -46,6 +46,8 @@ function platform(...batches: PickedPdf[][]): PlatformAdapter {
 
 /** A document's title as shown under its cover (the cover repeats it when there is no image). */
 const TITLE = { selector: ".gm-card-title" };
+/** The visible message (a hidden live region repeats it for screen readers). */
+const toastText = () => document.querySelector(".gm-toast")?.textContent ?? "";
 const addButton = () => screen.getAllByRole("button", { name: /add pdf/i })[0]!;
 
 async function add(...files: PickedPdf[]) {
@@ -76,7 +78,7 @@ afterEach(cleanup);
 describe("adding PDFs", () => {
   it("adds several files at once and says how many", async () => {
     await add(file("one.pdf", "%PDF alpha"), file("two.pdf", "%PDF beta"));
-    expect(await screen.findByText("Added 2 PDFs.")).toBeTruthy();
+    await waitFor(() => expect(toastText()).toContain("Added 2 PDFs."));
     expect(await screen.findByText("one", TITLE)).toBeTruthy();
     expect(await screen.findByText("two", TITLE)).toBeTruthy();
   });
@@ -132,7 +134,7 @@ describe("the library", () => {
       file(`${names.beta}.pdf`, `%PDF iota-${tag}`),
       file(`${names.gamma}.pdf`, `%PDF kappa-${tag}`),
     );
-    await screen.findByText("Added 3 PDFs.");
+    await waitFor(() => expect(toastText()).toContain("Added 3 PDFs."));
     await screen.findByText(names.gamma, TITLE);
     return names;
   }
