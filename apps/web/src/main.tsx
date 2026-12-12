@@ -1,6 +1,8 @@
 import {
   GlimmarkApp,
-  browserPickPdf,
+  browserPickPdfs,
+  isPdfFile,
+  pickedFromFile,
   browserFolderSupport,
   createFolderSupport,
   type PlatformAdapter,
@@ -18,9 +20,28 @@ const testFolder =
       })
     : undefined;
 
+interface LaunchQueue {
+  setConsumer(consumer: (params: { files: FileSystemFileHandle[] }) => void): void;
+}
+
+/** PDFs opened with the installed app ("Open with Glimmark") arrive through the launch queue. */
+function onOpenFiles(handler: Parameters<NonNullable<PlatformAdapter["onOpenFiles"]>>[0]) {
+  const queue = (window as unknown as { launchQueue?: LaunchQueue }).launchQueue;
+  let live = true;
+  queue?.setConsumer(async (params) => {
+    const files = await Promise.all(params.files.map((handle) => handle.getFile()));
+    const pdfs = files.filter(isPdfFile).map(pickedFromFile);
+    if (live && pdfs.length > 0) handler(pdfs);
+  });
+  return () => {
+    live = false;
+  };
+}
+
 const platform: PlatformAdapter = {
   platform: "web",
-  pickPdf: browserPickPdf,
+  pickPdfs: browserPickPdfs,
+  onOpenFiles,
   ...(testFolder ?? browserFolderSupport),
 };
 

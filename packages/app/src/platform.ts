@@ -1,9 +1,15 @@
 import type { FolderAdapter } from "@glimmark/core";
 import type { OcrEngine } from "@glimmark/viewer";
 
+/**
+ * A file the reader chose. Its bytes are read on demand, so several large files can be added one
+ * at a time instead of all being held in memory at once.
+ */
 export interface PickedPdf {
   name: string;
-  data: Uint8Array;
+  /** Size in bytes, known before reading. */
+  size: number;
+  read(): Promise<Uint8Array>;
 }
 
 /** A sync folder the user chose, possibly restored from an earlier session. */
@@ -24,7 +30,13 @@ export interface SyncFolder {
  */
 export interface PlatformAdapter {
   platform: "web" | "android" | "windows";
-  pickPdf(): Promise<PickedPdf | undefined>;
+  /** Lets the reader choose one or more PDFs. Resolves to an empty list when they cancel. */
+  pickPdfs(): Promise<PickedPdf[]>;
+  /**
+   * Files the system hands to the app ("Open with Glimmark"). Returns a function that stops
+   * listening. Optional: hosts without such a hook simply never receive any.
+   */
+  onOpenFiles?(handler: (files: PickedPdf[]) => void): () => void;
   /** Folder support is optional: undefined when the host cannot pick folders (e.g. Firefox, Safari). */
   pickSyncFolder?(): Promise<SyncFolder | undefined>;
   restoreSyncFolder?(): Promise<SyncFolder | undefined>;
@@ -36,19 +48,36 @@ export interface PlatformAdapter {
   createOcrEngine?(): Promise<OcrEngine>;
 }
 
+/** Wrap a browser `File` as a `PickedPdf`. */
+export function pickedFromFile(file: File): PickedPdf {
+  return {
+    name: file.name,
+    size: file.size,
+    read: async () => new Uint8Array(await file.arrayBuffer()),
+  };
+}
+
+/** True for files that are meant to be PDFs, going by their type or extension. */
+export function isPdfFile(file: Pick<File, "name" | "type">): boolean {
+  return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+}
+
 /** Works in any WebView or browser. Native shells can override with a better picker. */
-export function browserPickPdf(): Promise<PickedPdf | undefined> {
+export function browserPickPdfs(): Promise<PickedPdf[]> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
+    input.multiple = true;
     input.accept = "application/pdf,.pdf";
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      resolve(
-        file ? { name: file.name, data: new Uint8Array(await file.arrayBuffer()) } : undefined,
-      );
+    input.hidden = true;
+    // Kept in the page until it answers: some browsers drop a detached input before it reports.
+    document.body.append(input);
+    const finish = (files: PickedPdf[]) => {
+      input.remove();
+      resolve(files);
     };
-    input.oncancel = () => resolve(undefined);
+    input.addEventListener("change", () => finish(Array.from(input.files ?? [], pickedFromFile)));
+    input.addEventListener("cancel", () => finish([]));
     input.click();
   });
 }

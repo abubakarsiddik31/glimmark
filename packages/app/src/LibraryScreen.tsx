@@ -1,8 +1,22 @@
-import { FolderSync, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  EllipsisVertical,
+  FolderSync,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useId, useMemo, useState } from "react";
 import { BrandMark } from "./BrandMark";
+import { SORT_LABELS, arrangeLibrary, progressOf, type SortKey } from "./libraryModel";
 import type { LibraryEntry } from "./storage";
 import type { SyncStatus } from "./sync/SyncManager";
 import { describeStatus } from "./sync/useSyncStatus";
+import { MenuItem, Popover } from "./ui/Popover";
+import { useCoverUrl } from "./useCoverUrl";
+import { usePref } from "./usePref";
 
 const COVERS = [
   "var(--hl-yellow)",
@@ -18,13 +32,25 @@ function coverFor(id: string): string {
   return COVERS[h % COVERS.length]!;
 }
 
+const SORTS = Object.keys(SORT_LABELS) as SortKey[];
+const ICON = { size: 20, strokeWidth: 1.75, "aria-hidden": true } as const;
+
 interface Props {
+  /** The documents to list. Ones just removed (and still undoable) are left out by the caller. */
   entries: LibraryEntry[];
+  /** Highlights per document, by id. Missing while still being counted. */
+  highlightCounts: ReadonlyMap<string, number>;
+  loadCover(id: string): Promise<Blob | undefined>;
+  /** Changes when a cover has just been made. */
+  coverRevision: number;
+  /** The document being opened right now. */
+  opening?: string;
   folderName?: string;
   status: SyncStatus;
   canPickFolder: boolean;
   onAdd(): void;
   onOpen(entry: LibraryEntry): void;
+  onRename(entry: LibraryEntry): void;
   onRemove(entry: LibraryEntry): void;
   onPickFolder(): void;
   onReconnect(): void;
@@ -33,20 +59,30 @@ interface Props {
 
 export function LibraryScreen({
   entries,
+  highlightCounts,
+  loadCover,
+  coverRevision,
+  opening,
   folderName,
   status,
   canPickFolder,
   onAdd,
   onOpen,
+  onRename,
   onRemove,
   onPickFolder,
   onReconnect,
   onSyncNow,
 }: Props) {
-  const latest = [...entries].sort((a, b) => b.openedAt - a.openedAt);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = usePref<SortKey>("librarySort", "recent");
+  const searchId = useId();
+  const sortId = useId();
+  const shown = useMemo(() => arrangeLibrary(entries, query, sort), [entries, query, sort]);
+  const filtering = query.trim() !== "";
 
   return (
-    <div className="gm-library">
+    <main className="gm-library" aria-busy={opening !== undefined}>
       <div className="gm-library-inner">
         <header className="gm-lib-head">
           <span className="gm-wordmark">
@@ -56,102 +92,304 @@ export function LibraryScreen({
           <span className="gm-spacer" />
           {entries.length > 0 && (
             <button className="gm-primary" onClick={onAdd}>
-              <Plus size={20} strokeWidth={1.75} aria-hidden="true" />
+              <Plus {...ICON} />
               Add PDF
             </button>
           )}
         </header>
 
         {canPickFolder && (
-          <section className="gm-folder" aria-label="Sync folder">
-            <FolderSync size={22} strokeWidth={1.75} aria-hidden="true" />
-            <div className="gm-folder-text">
-              <strong>
-                {status.kind === "needs-permission"
-                  ? `Reconnect ${folderName}`
-                  : folderName || "Sync folder"}
-              </strong>
-              <span data-tone={status.kind === "error" ? "warn" : undefined}>
-                {!folderName
-                  ? "Pick a folder in Google Drive and your highlights follow you between devices."
-                  : status.kind === "needs-permission"
-                    ? "Allow access to keep syncing."
-                    : describeStatus(status, folderName)}
-              </span>
-            </div>
-            {status.kind === "needs-permission" ? (
-              <button className="gm-primary" onClick={onReconnect}>
-                Reconnect
-              </button>
-            ) : (
-              <>
-                {folderName && (
-                  <button onClick={onSyncNow} disabled={status.kind === "syncing"}>
-                    <RefreshCw size={18} strokeWidth={1.75} aria-hidden="true" />
-                    Sync now
-                  </button>
-                )}
-                <button onClick={onPickFolder}>{folderName ? "Change" : "Choose folder"}</button>
-              </>
-            )}
-          </section>
+          <SyncCard
+            folderName={folderName}
+            status={status}
+            onPickFolder={onPickFolder}
+            onReconnect={onReconnect}
+            onSyncNow={onSyncNow}
+          />
         )}
 
         {entries.length === 0 ? (
           <div className="gm-empty">
             <BrandMark size={72} />
             <h1>Start your library</h1>
-            <p>Add a PDF from this device. Select text to highlight it.</p>
+            <p>
+              Add a PDF from this device, or drop one anywhere on this page. Select text to
+              highlight it.
+            </p>
             <div className="gm-actions">
               <button className="gm-primary" onClick={onAdd}>
-                <Plus size={20} strokeWidth={1.75} aria-hidden="true" />
+                <Plus {...ICON} />
                 Add PDF
               </button>
             </div>
+            <p className="gm-empty-hint">PDFs stay on this device. Only your highlights sync.</p>
           </div>
         ) : (
           <section aria-label="Library">
-            <h2 className="gm-section-title">Recent</h2>
-            <ul className="gm-grid">
-              {latest.map((entry) => {
-                const progress = Math.round((entry.page / entry.numPages) * 100);
-                return (
-                  <li key={entry.id} className="gm-card">
-                    <button
-                      className="gm-card-open"
-                      onClick={() => onOpen(entry)}
-                      aria-label={`${entry.name}, page ${entry.page} of ${entry.numPages}`}
-                    >
-                      <div
-                        className="gm-cover"
-                        style={{ ["--cover" as string]: coverFor(entry.id) }}
-                      >
-                        {entry.name}
-                      </div>
-                      <div className="gm-card-body">
-                        <span className="gm-card-title">{entry.name}</span>
-                        <div className="gm-progress" aria-hidden="true">
-                          <span style={{ width: `${progress}%` }} />
-                        </div>
-                        <span className="gm-card-meta">
-                          Page {entry.page} of {entry.numPages}
-                        </span>
-                      </div>
-                    </button>
-                    <button
-                      className="gm-card-remove gm-ghost"
-                      onClick={() => onRemove(entry)}
-                      aria-label={`Remove ${entry.name} from library`}
-                    >
-                      <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="gm-lib-tools">
+              <div className="gm-search" role="search">
+                <Search size={18} strokeWidth={1.75} aria-hidden="true" />
+                <label className="gm-sr" htmlFor={searchId}>
+                  Search your library
+                </label>
+                <input
+                  id={searchId}
+                  type="search"
+                  placeholder="Search your library"
+                  autoComplete="off"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && query) {
+                      e.stopPropagation();
+                      setQuery("");
+                    }
+                  }}
+                />
+                {query && (
+                  <button
+                    className="gm-ghost gm-search-clear"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear search"
+                  >
+                    <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <div className="gm-sort">
+                <label htmlFor={sortId}>Sort by</label>
+                <select
+                  id={sortId}
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as SortKey)}
+                >
+                  {SORTS.map((key) => (
+                    <option key={key} value={key}>
+                      {SORT_LABELS[key]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <p className="gm-sr" role="status">
+              {filtering
+                ? `${shown.length} ${shown.length === 1 ? "document matches" : "documents match"}`
+                : ""}
+            </p>
+
+            {shown.length === 0 ? (
+              <div className="gm-empty gm-empty-small">
+                <h2>No documents match “{query.trim()}”</h2>
+                <p>Check the spelling, or try a shorter search.</p>
+                <button onClick={() => setQuery("")}>Clear search</button>
+              </div>
+            ) : (
+              <ul className="gm-grid">
+                {shown.map((entry) => (
+                  <Card
+                    key={entry.id}
+                    entry={entry}
+                    highlights={highlightCounts.get(entry.id)}
+                    loadCover={loadCover}
+                    coverRevision={coverRevision}
+                    opening={opening === entry.id}
+                    onOpen={onOpen}
+                    onRename={onRename}
+                    onRemove={onRemove}
+                  />
+                ))}
+              </ul>
+            )}
           </section>
         )}
       </div>
-    </div>
+    </main>
+  );
+}
+
+function Card({
+  entry,
+  highlights,
+  loadCover,
+  coverRevision,
+  opening,
+  onOpen,
+  onRename,
+  onRemove,
+}: {
+  entry: LibraryEntry;
+  highlights: number | undefined;
+  loadCover(id: string): Promise<Blob | undefined>;
+  coverRevision: number;
+  opening: boolean;
+  onOpen(entry: LibraryEntry): void;
+  onRename(entry: LibraryEntry): void;
+  onRemove(entry: LibraryEntry): void;
+}) {
+  const cover = useCoverUrl(entry.id, loadCover, coverRevision);
+  const progress = progressOf(entry);
+  const marks =
+    highlights === undefined
+      ? ""
+      : `${highlights} ${highlights === 1 ? "highlight" : "highlights"}`;
+
+  return (
+    <li className="gm-card" data-opening={opening || undefined}>
+      <button
+        className="gm-card-open"
+        onClick={() => onOpen(entry)}
+        disabled={opening}
+        aria-label={`${entry.name}, page ${entry.page} of ${entry.numPages}${marks ? `, ${marks}` : ""}`}
+      >
+        <span className="gm-cover" style={{ ["--cover" as string]: coverFor(entry.id) }}>
+          {cover ? (
+            <img src={cover} alt="" decoding="async" draggable={false} />
+          ) : (
+            <span className="gm-cover-title">{entry.name}</span>
+          )}
+          {opening && (
+            <span className="gm-cover-busy" role="status">
+              <span className="gm-spinner" aria-hidden="true" />
+              Opening…
+            </span>
+          )}
+        </span>
+        <span className="gm-card-body">
+          <span className="gm-card-title" title={entry.name}>
+            {entry.name}
+          </span>
+          <span className="gm-progress" aria-hidden="true">
+            <span style={{ width: `${progress}%` }} />
+          </span>
+          <span className="gm-card-meta">
+            Page {entry.page} of {entry.numPages}
+            {marks && <> · {marks}</>}
+          </span>
+        </span>
+      </button>
+      <Popover
+        label={`Actions for ${entry.name}`}
+        icon={<EllipsisVertical {...ICON} />}
+        caret={false}
+        align="end"
+        className="gm-card-actions"
+      >
+        {(close) => (
+          <>
+            <MenuItem
+              icon={<Pencil {...ICON} />}
+              onClick={() => {
+                close();
+                onRename(entry);
+              }}
+            >
+              Rename
+            </MenuItem>
+            <MenuItem
+              icon={<Trash2 {...ICON} />}
+              danger
+              onClick={() => {
+                close(false);
+                onRemove(entry);
+              }}
+            >
+              Remove from library
+            </MenuItem>
+          </>
+        )}
+      </Popover>
+    </li>
+  );
+}
+
+function SyncCard({
+  folderName,
+  status,
+  onPickFolder,
+  onReconnect,
+  onSyncNow,
+}: {
+  folderName?: string;
+  status: SyncStatus;
+  onPickFolder(): void;
+  onReconnect(): void;
+  onSyncNow(): void;
+}) {
+  const broken = status.kind === "error";
+  return (
+    <section className="gm-folder" aria-label="Sync folder">
+      <FolderSync {...ICON} size={22} />
+      <div className="gm-folder-text">
+        <strong>
+          {status.kind === "needs-permission"
+            ? `Reconnect ${folderName}`
+            : folderName || "Sync folder"}
+        </strong>
+        <span data-tone={broken ? "warn" : undefined}>
+          {!folderName
+            ? "Pick a folder in Google Drive and your highlights follow you between devices."
+            : status.kind === "needs-permission"
+              ? "Allow access to keep syncing. Your highlights are safe on this device."
+              : broken
+                ? `${describeStatus(status, folderName)} Your highlights are safe on this device.`
+                : describeStatus(status, folderName)}
+        </span>
+      </div>
+      {status.kind === "needs-permission" ? (
+        <>
+          <button className="gm-primary" onClick={onReconnect}>
+            Reconnect
+          </button>
+          <button onClick={onPickFolder}>Choose another</button>
+        </>
+      ) : (
+        <>
+          {folderName && (
+            <button onClick={onSyncNow} disabled={status.kind === "syncing"}>
+              <RefreshCw
+                {...ICON}
+                size={18}
+                data-spinning={status.kind === "syncing" || undefined}
+              />
+              {broken ? "Try again" : "Sync now"}
+            </button>
+          )}
+          <button
+            className={!folderName || broken ? "gm-primary" : undefined}
+            onClick={onPickFolder}
+          >
+            {!folderName ? "Choose folder" : broken ? "Choose another" : "Change"}
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Placeholder shown while the library is read from this device. */
+export function LibrarySkeleton() {
+  return (
+    <main className="gm-library" aria-busy="true" aria-label="Loading your library">
+      <div className="gm-library-inner">
+        <header className="gm-lib-head">
+          <span className="gm-wordmark">
+            <BrandMark size={28} />
+            Glimmark
+          </span>
+        </header>
+        <ul className="gm-grid" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i} className="gm-card gm-skeleton">
+              <div className="gm-cover" />
+              <div className="gm-card-body">
+                <span className="gm-skeleton-line" />
+                <span className="gm-skeleton-line short" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
   );
 }

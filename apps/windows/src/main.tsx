@@ -1,6 +1,6 @@
 import {
   GlimmarkApp,
-  browserPickPdf,
+  browserPickPdfs,
   browserFolderSupport,
   type PlatformAdapter,
 } from "@glimmark/app";
@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client";
 // M4 adds Tauri specifics: opening a PDF from the command line (file association).
 const platform: PlatformAdapter = {
   platform: "windows",
-  pickPdf: browserPickPdf,
+  pickPdfs: browserPickPdfs,
   ...browserFolderSupport,
 };
 

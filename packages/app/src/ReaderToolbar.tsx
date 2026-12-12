@@ -138,6 +138,7 @@ export function ReaderToolbar(p: Props) {
         {(close) => (
           <>
             <MenuItem
+              radio
               checked={p.zoom.mode === "fit-width"}
               onClick={() => {
                 p.onZoom({ mode: "fit-width" });
@@ -147,6 +148,7 @@ export function ReaderToolbar(p: Props) {
               Fit to width
             </MenuItem>
             <MenuItem
+              radio
               checked={p.zoom.mode === "fit-page"}
               onClick={() => {
                 p.onZoom({ mode: "fit-page" });
@@ -159,6 +161,7 @@ export function ReaderToolbar(p: Props) {
             {ZOOM_PRESETS.map((s) => (
               <MenuItem
                 key={s}
+                radio
                 checked={p.zoom.mode === "custom" && Math.abs(p.zoom.scale - s) < 0.005}
                 onClick={() => {
                   p.onZoom({ mode: "custom", scale: s });
@@ -194,6 +197,7 @@ export function ReaderToolbar(p: Props) {
         {(close) => (
           <>
             <MenuItem
+              radio
               checked={p.layout === "single"}
               onClick={() => {
                 p.onLayout("single");
@@ -203,6 +207,7 @@ export function ReaderToolbar(p: Props) {
               One page
             </MenuItem>
             <MenuItem
+              radio
               checked={p.layout === "two"}
               onClick={() => {
                 p.onLayout("two");
@@ -248,6 +253,7 @@ export function ReaderToolbar(p: Props) {
         icon={<Volume2 {...ICON} />}
         pressed={p.readAloud.state !== "idle"}
         align="end"
+        panel
         className="gm-hide-narrow"
       >
         {() => <ReadAloudMenu {...p.readAloud} />}

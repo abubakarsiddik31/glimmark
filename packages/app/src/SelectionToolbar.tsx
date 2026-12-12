@@ -14,6 +14,8 @@ interface Props {
   selection: SelectionInfo;
   /** The color used by underline and strikethrough. */
   color: HighlightColor;
+  /** A touch screen: its selection handles hang below the text, so keep clear of them. */
+  touch?: boolean;
   onMark(kind: AnnotationKind, color: HighlightColor): void;
   onCopy(): void;
 }
@@ -22,13 +24,15 @@ const WIDTH = 372;
 const HEIGHT = 52;
 
 /** Floating toolbar shown above (or below) the current text selection. */
-export function SelectionToolbar({ selection, color, onMark, onCopy }: Props) {
+export function SelectionToolbar({ selection, color, touch = false, onMark, onCopy }: Props) {
   const { anchor } = selection;
   const centre = anchor.left + anchor.width / 2;
   const width = Math.min(WIDTH, window.innerWidth - 16);
   const left = Math.min(Math.max(centre - width / 2, 8), window.innerWidth - width - 8);
   const above = anchor.top - HEIGHT - 8;
-  const top = above >= 56 ? above : anchor.top + anchor.height + 12;
+  // Below the text, the drag handles and magnifier of a touch selection need about 48px.
+  const gapBelow = touch ? 56 : 12;
+  const top = above >= 56 ? above : anchor.top + anchor.height + gapBelow;
 
   return (
     <div

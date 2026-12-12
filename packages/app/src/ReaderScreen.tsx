@@ -5,6 +5,7 @@ import {
   exportAnnotatedPdf,
   highlightsToMarkdown,
   hitTestAnnotation,
+  liveAnnotations,
   normalizeRotation,
   removeAnnotation,
   restoreAnnotation,
@@ -14,7 +15,6 @@ import {
   type Annotation,
   type AnnotationKind,
   type HighlightColor,
-  type Rotation,
 } from "@glimmark/core";
 import {
   DocumentView,
@@ -22,7 +22,6 @@ import {
   firstPageSize,
   getOutline,
   type FindOptions,
-  type Layout,
   type LoadedPdf,
   type OutlineNode,
   type PageMatchCount,
@@ -32,23 +31,29 @@ import {
   type ToolHandlers,
   type ZoomSetting,
 } from "@glimmark/viewer";
-import { Minimize2 } from "lucide-react";
+import { Keyboard, Minimize2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ContentsPanel, type SideTab } from "./ContentsPanel";
+import { isQuotaError, OUT_OF_SPACE } from "./errors";
 import { downloadBytes, downloadText, printPdf, saveAs } from "./exporting";
 import { FindBar } from "./FindBar";
 import { HighlightsPanel } from "./HighlightsPanel";
+import { resolveKey, typingTarget, type KeyAction } from "./keymap";
+import { stepPage } from "./navigation";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { ScanBanner } from "./ScanBanner";
 import { SelectionToolbar } from "./SelectionToolbar";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 import type { LibraryEntry, Storage } from "./storage";
 import type { SyncManager } from "./sync/SyncManager";
 import { describeStatus, useSyncStatus } from "./sync/useSyncStatus";
 import { ToolOptions, type TextStyle } from "./ToolOptions";
+import type { ToastApi } from "./ui/Toast";
 import { useGlimmarkDoc } from "./useGlimmarkDoc";
 import { useOcr, type OcrEngineFactory } from "./useOcr";
 import { usePref } from "./usePref";
 import { useReadAloud } from "./useReadAloud";
+import { useViewPrefs } from "./viewPrefs";
 
 interface Props {
   storage: Storage;
@@ -59,19 +64,16 @@ interface Props {
   folderName?: string;
   /** Host-provided text recognition; the shared browser engine is used when absent. */
   createOcrEngine?: OcrEngineFactory;
+  toast: ToastApi;
   onBack(): void;
-  onPage(page: number): void;
+  /** The reader moved: the page and how far down it (0..1). */
+  onPosition(page: number, offset: number): void;
+  /** Ask for access to the sync folder again. */
+  onReconnect(): void;
 }
 
-const COLOR_KEYS: Record<string, HighlightColor> = {
-  "1": "yellow",
-  "2": "green",
-  "3": "blue",
-  "4": "pink",
-  "5": "orange",
-};
-
 const clampScale = (s: number) => Math.min(5, Math.max(0.25, Math.round(s * 100) / 100));
+const coarsePointer = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
 export function ReaderScreen({
   storage,
@@ -81,13 +83,26 @@ export function ReaderScreen({
   pdf,
   folderName,
   createOcrEngine,
+  toast,
   onBack,
-  onPage,
+  onPosition,
+  onReconnect,
 }: Props) {
-  const { doc, update, adopt, flush } = useGlimmarkDoc(storage, pdf.fingerprint, entry.name);
+  const { doc, update, adopt, flush, saveError } = useGlimmarkDoc(
+    storage,
+    pdf.fingerprint,
+    entry.name,
+  );
   const status = useSyncStatus(manager);
   const docReady = !!doc;
   const fingerprint = pdf.fingerprint;
+
+  useEffect(() => {
+    document.title = `${entry.name} · Glimmark`;
+    return () => {
+      document.title = "Glimmark";
+    };
+  }, [entry.name]);
 
   // --- Sync with other devices ---------------------------------------------------------------
   useEffect(
@@ -110,16 +125,18 @@ export function ReaderScreen({
   }, [doc, flush, manager, fingerprint]);
 
   // --- View state ----------------------------------------------------------------------------
-  const [zoom, setZoom] = usePref<ZoomSetting>("zoom", { mode: "fit-width" });
-  const [layout, setLayout] = usePref<Layout>("layout", "single");
-  const [cover, setCover] = usePref("cover", false);
+  const [view, setView] = useViewPrefs(fingerprint);
+  const { zoom, layout, cover, rotation } = view;
+  const setZoom = useCallback((z: ZoomSetting) => setView({ zoom: z }), [setView]);
   const [scale, setScale] = useState(1);
-  const [rotation, setRotation] = useState<Rotation>(0);
   const [page, setPage] = useState(entry.page);
   const pageRef = useRef(page);
   const [goTo, setGoTo] = useState<{ page: number; nonce: number }>();
   const [focusMode, setFocusMode] = useState(false);
+  /** Bars hidden by a tap on a touch screen. */
+  const [immersive, setImmersive] = useState(false);
   const [aspect, setAspect] = useState(1.3);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   // --- Tools ---------------------------------------------------------------------------------
   const [tool, setTool] = useState<Tool>("select");
@@ -135,8 +152,6 @@ export function ReaderScreen({
   const [side, setSide] = useState<SideTab | null>(null);
   const [panel, setPanel] = useState(false);
   const [outline, setOutline] = useState<OutlineNode[]>();
-  const [toast, setToast] = useState<{ text: string; undo?: () => void }>();
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // --- Find ----------------------------------------------------------------------------------
   const [findOpen, setFindOpen] = useState(false);
@@ -150,7 +165,13 @@ export function ReaderScreen({
   const [matchIndex, setMatchIndex] = useState(0);
   const [findFocus, setFindFocus] = useState(0);
 
-  const annotations = useMemo(() => (doc ? activeAnnotations(doc) : []), [doc]);
+  // Keyed on the map, not the document: saving the reading position must not rebuild the list
+  // (and with it every page).
+  const annotationMap = doc?.annotations;
+  const annotations = useMemo(
+    () => (annotationMap ? liveAnnotations(annotationMap) : []),
+    [annotationMap],
+  );
 
   useEffect(() => {
     pageRef.current = page;
@@ -173,20 +194,14 @@ export function ReaderScreen({
     };
   }, [side, outline, pdf]);
 
-  const showToast = useCallback((text: string, undo?: () => void) => {
-    clearTimeout(toastTimer.current);
-    setToast({ text, undo });
-    toastTimer.current = setTimeout(() => setToast(undefined), 6000);
-  }, []);
-
   // --- Navigation ----------------------------------------------------------------------------
   const handlePage = useCallback(
-    (p: number) => {
+    (p: number, offset: number) => {
       setPage(p);
-      onPage(p);
-      update((d) => setReadingPosition(d, { page: p, offset: 0 }, deviceId, Date.now()));
+      onPosition(p, offset);
+      update((d) => setReadingPosition(d, { page: p, offset }, deviceId, Date.now()));
     },
-    [onPage, update, deviceId],
+    [onPosition, update, deviceId],
   );
 
   const go = useCallback(
@@ -211,11 +226,12 @@ export function ReaderScreen({
   const ocrRevision = useSyncExternalStore(pdf.ocr.subscribe, () => pdf.ocr.revision);
 
   const onZoomTo = useCallback(
-    (s: number) => setZoom({ mode: "custom", scale: clampScale(s) }),
-    [setZoom],
+    (s: number) => setView({ zoom: { mode: "custom", scale: clampScale(s) } }),
+    [setView],
   );
   const zoomBy = (direction: 1 | -1) => onZoomTo(stepZoom(scale, direction));
-  const rotate = (direction: 1 | -1) => setRotation((r) => normalizeRotation(r + direction * 90));
+  const rotate = (direction: 1 | -1) =>
+    setView({ rotation: normalizeRotation(rotation + direction * 90) });
 
   // --- Find ----------------------------------------------------------------------------------
   const lastSearch = useRef("");
@@ -296,20 +312,28 @@ export function ReaderScreen({
       document.getSelection()?.removeAllRanges();
       setSelection(null);
       setActiveId(id);
-      showToast(kind === "highlight" ? "Highlight saved" : "Mark saved", () =>
-        update((d) => removeAnnotation(d, id, deviceId, Date.now())),
-      );
+      toast.show(kind === "highlight" ? "Highlight saved" : "Mark saved", {
+        action: {
+          label: "Undo",
+          run: () => update((d) => removeAnnotation(d, id, deviceId, Date.now())),
+        },
+      });
     },
-    [update, deviceId, showToast],
+    [update, deviceId, toast],
   );
 
   const remove = useCallback(
     (id: string) => {
       update((d) => removeAnnotation(d, id, deviceId, Date.now()));
       setActiveId(undefined);
-      showToast("Deleted", () => update((d) => restoreAnnotation(d, id, deviceId, Date.now())));
+      toast.show("Deleted", {
+        action: {
+          label: "Undo",
+          run: () => update((d) => restoreAnnotation(d, id, deviceId, Date.now())),
+        },
+      });
     },
-    [update, deviceId, showToast],
+    [update, deviceId, toast],
   );
 
   const impl: ToolHandlers = {
@@ -454,12 +478,22 @@ export function ReaderScreen({
   };
 
   const attempt = (label: string, task: () => Promise<void>) => {
-    task().catch(() => showToast(`Couldn't ${label}. Try again.`));
+    task().catch((error: unknown) => {
+      const protectedFile = /encrypt/i.test(
+        `${(error as Error | undefined)?.name} ${(error as Error | undefined)?.message}`,
+      );
+      toast.show(
+        protectedFile
+          ? "Saving a copy with your marks isn't available for password-protected PDFs yet. You can still download the original."
+          : `Couldn't ${label}. Try again.`,
+        { tone: "error" },
+      );
+    });
   };
 
   function save() {
     attempt("save the PDF", async () => {
-      if (await saveAs(await annotatedBytes(), entry.name)) showToast("Saved");
+      if (await saveAs(await annotatedBytes(), entry.name)) toast.show("Saved");
     });
   }
   function print() {
@@ -503,83 +537,82 @@ export function ReaderScreen({
   };
 
   // --- Keyboard ------------------------------------------------------------------------------
-  function onKeyDown(e: React.KeyboardEvent) {
-    const target = e.target as HTMLElement;
-    const inField =
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement ||
-      target instanceof HTMLSelectElement;
-
-    if (e.ctrlKey || e.metaKey) {
-      switch (e.key.toLowerCase()) {
-        case "f":
-          openFind();
-          break;
-        case "p":
-          print();
-          break;
-        case "s":
-          save();
-          break;
-        case "=":
-        case "+":
-          zoomBy(1);
-          break;
-        case "-":
-          zoomBy(-1);
-          break;
-        case "0":
-          onZoomTo(1);
-          break;
-        case "[":
-          rotate(-1);
-          break;
-        case "]":
-          rotate(1);
-          break;
-        case "g":
-          document.getElementById("gm-page-input")?.focus();
-          break;
-        default:
-          return;
+  function perform(action: KeyAction) {
+    switch (action.type) {
+      case "find":
+        return openFind();
+      case "print":
+        return print();
+      case "save":
+        return save();
+      case "go-to-page-box":
+        return document.getElementById("gm-page-input")?.focus();
+      case "zoom":
+        return zoomBy(action.direction);
+      case "zoom-actual":
+        return onZoomTo(1);
+      case "rotate":
+        return rotate(action.direction);
+      case "help":
+        return setHelpOpen(true);
+      case "tool":
+        return chooseTool(tool === action.tool ? "select" : action.tool);
+      case "color":
+        return mark("highlight", action.color, selection);
+      case "page": {
+        const spread = { layout, cover, numPages: pdf.numPages };
+        if (action.to === "first") return go(1);
+        if (action.to === "last") return go(pdf.numPages);
+        return go(stepPage(page, action.to === "next" ? 1 : -1, spread));
       }
-      e.preventDefault();
-      return;
+      case "escape":
+        if (findOpen) setFindOpen(false);
+        else if (editingId) setEditingId(undefined);
+        else if (tool !== "select") chooseTool("select");
+        else if (selection || activeId) {
+          document.getSelection()?.removeAllRanges();
+          setActiveId(undefined);
+        } else if (focusMode) toggleFocus();
+        else if (immersive) setImmersive(false);
+        else onBack();
     }
-    if (inField) return;
-
-    const color = COLOR_KEYS[e.key];
-    if (color && selection) {
-      mark("highlight", color, selection);
-    } else if (e.key === "ArrowRight" || e.key === "PageDown") {
-      go(page + 1);
-    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
-      go(page - 1);
-    } else if (e.key === "Home") {
-      go(1);
-    } else if (e.key === "End") {
-      go(pdf.numPages);
-    } else if (e.key === "Escape") {
-      if (findOpen) setFindOpen(false);
-      else if (editingId) setEditingId(undefined);
-      else if (tool !== "select") chooseTool("select");
-      else if (selection || activeId) {
-        document.getSelection()?.removeAllRanges();
-        setActiveId(undefined);
-      } else if (focusMode) toggleFocus();
-      else onBack();
-    } else return;
-    e.preventDefault();
   }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.defaultPrevented) return;
+    const target = e.target;
+    if (target instanceof HTMLElement && target.closest("dialog")) return;
+    const withCtrl = e.ctrlKey || e.metaKey;
+    // Typing belongs to the field. Ctrl shortcuts (find, save, zoom…) still work from one.
+    if (typingTarget(target) && !withCtrl) return;
+    const action = resolveKey(e, selection !== null);
+    if (!action) return;
+    // A button or link with focus keeps Space and Enter; everything resolved here is safe to claim.
+    e.preventDefault();
+    perform(action);
+  }
+  // One listener for the whole page: keys work whatever has focus, not only inside the reader.
+  const keyHandler = useRef(onKeyDown);
+  useEffect(() => {
+    keyHandler.current = onKeyDown;
+  });
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandler.current(e);
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
 
   function onAnnotationClick(id: string | undefined) {
     if (id) {
       setActiveId(id);
       setPanel(true);
+      setImmersive(false);
       if (window.innerWidth < 960) setSide(null);
     } else {
       setActiveId(undefined);
       if (focusMode) setFocusMode(false);
+      // On a touch screen a tap on the page hides or brings back the bars.
+      else if (coarsePointer()) setImmersive((on) => !on);
     }
   }
 
@@ -588,10 +621,24 @@ export function ReaderScreen({
     go(a.page);
   };
 
-  const chrome = !focusMode;
+  // Page changes are announced to screen readers once scrolling settles, not on every step.
+  const [spoken, setSpoken] = useState(page);
+  useEffect(() => {
+    const timer = setTimeout(() => setSpoken(page), 700);
+    return () => clearTimeout(timer);
+  }, [page]);
+
+  const chrome = !focusMode && !immersive;
+  const actionable = status.kind === "needs-permission" || status.kind === "error";
+  const chipTone =
+    status.kind === "error" || status.kind === "needs-permission"
+      ? "warn"
+      : status.kind === "idle" && status.lastSynced
+        ? "ok"
+        : undefined;
 
   return (
-    <div className="gm-reader" onKeyDown={onKeyDown}>
+    <div className="gm-reader" data-chrome={chrome}>
       {chrome && (
         <>
           <ReaderToolbar
@@ -635,8 +682,8 @@ export function ReaderScreen({
             onZoomOut={() => zoomBy(-1)}
             onZoom={setZoom}
             onRotate={rotate}
-            onLayout={setLayout}
-            onCover={setCover}
+            onLayout={(next) => setView({ layout: next })}
+            onCover={(next) => setView({ cover: next })}
             onToggleFind={() => (findOpen ? setFindOpen(false) : openFind())}
             onTool={chooseTool}
             onSave={save}
@@ -663,6 +710,20 @@ export function ReaderScreen({
             onDismiss={ocr.dismiss}
             onClear={ocr.clearStatus}
           />
+          {saveError !== undefined && (
+            <div className="gm-notice" data-kind="error" role="alert">
+              <div className="gm-notice-body">
+                <strong>Your latest changes aren't saved yet.</strong>
+                <span className="gm-notice-hint">
+                  {isQuotaError(saveError)
+                    ? OUT_OF_SPACE
+                    : "Glimmark couldn't write to this device's storage."}{" "}
+                  They stay on screen while this page is open.
+                </span>
+              </div>
+              <button onClick={flush}>Try again</button>
+            </div>
+          )}
           {findOpen && (
             <FindBar
               query={query}
@@ -710,6 +771,7 @@ export function ReaderScreen({
             handlers={handlers}
             find={find}
             initialPage={entry.page}
+            initialOffset={entry.offset}
             goTo={goTo}
             onPageChange={handlePage}
             onScale={setScale}
@@ -744,26 +806,10 @@ export function ReaderScreen({
         <SelectionToolbar
           selection={selection}
           color={highlightColor}
+          touch={coarsePointer()}
           onMark={(kind, color) => mark(kind, color, selection)}
           onCopy={copySelection}
         />
-      )}
-
-      {toast && (
-        <div className="gm-toast" role="status">
-          <span>{toast.text}</span>
-          {toast.undo && (
-            <button
-              className="gm-ghost"
-              onClick={() => {
-                toast.undo?.();
-                setToast(undefined);
-              }}
-            >
-              Undo
-            </button>
-          )}
-        </div>
       )}
 
       {focusMode && (
@@ -785,25 +831,48 @@ export function ReaderScreen({
             min={1}
             max={pdf.numPages}
             value={page}
+            aria-valuetext={`Page ${page} of ${pdf.numPages}`}
             onChange={(e) => go(Number(e.target.value))}
           />
-          <span className="gm-pageno" aria-live="polite">
+          <span className="gm-pageno" aria-hidden="true">
             {page} / {pdf.numPages}
           </span>
-          <span
-            className="gm-chip"
-            data-tone={
-              status.kind === "error" || status.kind === "needs-permission"
-                ? "warn"
-                : status.kind === "idle" && status.lastSynced
-                  ? "ok"
-                  : undefined
-            }
-          >
-            {describeStatus(status, folderName)}
+          <span className="gm-sr" role="status">
+            Page {spoken} of {pdf.numPages}
           </span>
+          {actionable ? (
+            <button
+              className="gm-chip gm-chip-button"
+              data-tone={chipTone}
+              onClick={
+                status.kind === "needs-permission" ? onReconnect : () => void manager.syncAll()
+              }
+              title={
+                status.kind === "needs-permission"
+                  ? "Allow access to the sync folder"
+                  : "Try syncing again"
+              }
+            >
+              {describeStatus(status, folderName)}
+              {status.kind === "error" && <span className="gm-chip-action">Retry</span>}
+            </button>
+          ) : (
+            <span className="gm-chip" data-tone={chipTone}>
+              {describeStatus(status, folderName)}
+            </span>
+          )}
+          <button
+            className="gm-ghost gm-tool gm-hide-narrow"
+            onClick={() => setHelpOpen(true)}
+            aria-label="Keyboard shortcuts (?)"
+            title="Keyboard shortcuts (?)"
+          >
+            <Keyboard size={20} strokeWidth={1.75} aria-hidden="true" />
+          </button>
         </div>
       )}
+
+      {helpOpen && <ShortcutsDialog onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }
