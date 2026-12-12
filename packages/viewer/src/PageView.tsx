@@ -41,7 +41,7 @@ export interface PageViewProps {
 const MAX_CANVAS_PIXELS = 16_000_000;
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
-export const PageView = memo(function PageView({
+function PageViewImpl({
   pdf,
   pageNumber,
   scale,
@@ -65,7 +65,13 @@ export const PageView = memo(function PageView({
   const ocrLayer = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [textReady, setTextReady] = useState(false);
+  /** The canvas holds a picture of the page (it may be a little stale while a new one is drawn). */
+  const [painted, setPainted] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [live, setLive] = useState<Point[]>();
+  /** The rotation the canvas picture was drawn at, or undefined while it holds none. */
+  const drawnAt = useRef<number>(undefined);
 
   // Text recognized from a scanned page replaces the (empty) PDF.js text layer.
   const ocrWords = useSyncExternalStore(
@@ -79,13 +85,26 @@ export const PageView = memo(function PageView({
   useEffect(() => {
     const el = wrapper.current;
     if (!el || !root) return;
-    const io = new IntersectionObserver(([entry]) => setNear(!!entry?.isIntersecting), {
-      root,
-      rootMargin: "150% 0px",
-    });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const inView = !!entry?.isIntersecting;
+        setNear(inView);
+        if (!inView) setPainted(false);
+      },
+      { root, rootMargin: "120% 0px" },
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [root]);
+
+  // Pages that scrolled far away give their picture back, so a long document stays light.
+  useEffect(() => {
+    const cv = canvas.current;
+    if (near || !cv) return;
+    cv.width = 0;
+    cv.height = 0;
+    drawnAt.current = undefined;
+  }, [near]);
 
   useEffect(() => {
     const cv = canvas.current;
@@ -96,58 +115,75 @@ export const PageView = memo(function PageView({
     let renderTask: { cancel(): void; promise: Promise<unknown> } | undefined;
     let textLayer: TextLayer | undefined;
 
-    (async () => {
-      try {
-        const page = await pdf.doc.getPage(pageNumber);
-        if (cancelled) return;
-        const base = page.getViewport({ scale: 1 });
-        onMeasured(pageNumber, { w: base.width, h: base.height });
+    // Zooming or resizing redraws the page. Wait a moment so a quick run of changes draws once,
+    // and meanwhile the old picture is simply stretched: no blank flash.
+    const timer = setTimeout(
+      async () => {
+        try {
+          const page = await pdf.doc.getPage(pageNumber);
+          if (cancelled) return;
+          const base = page.getViewport({ scale: 1 });
+          onMeasured(pageNumber, { w: base.width, h: base.height });
 
-        const turn = (page.rotate + rotation) % 360;
-        const viewport = page.getViewport({ scale, rotation: turn });
-        let ratio = window.devicePixelRatio || 1;
-        const pixels = viewport.width * viewport.height * ratio * ratio;
-        if (pixels > MAX_CANVAS_PIXELS) ratio *= Math.sqrt(MAX_CANVAS_PIXELS / pixels);
+          const turn = (page.rotate + rotation) % 360;
+          const viewport = page.getViewport({ scale, rotation: turn });
+          let ratio = window.devicePixelRatio || 1;
+          const pixels = viewport.width * viewport.height * ratio * ratio;
+          if (pixels > MAX_CANVAS_PIXELS) ratio *= Math.sqrt(MAX_CANVAS_PIXELS / pixels);
 
-        cv.width = Math.floor(viewport.width * ratio);
-        cv.height = Math.floor(viewport.height * ratio);
-        const render = page.render({
-          canvas: cv,
-          viewport: page.getViewport({ scale: scale * ratio, rotation: turn }),
-        });
-        renderTask = render;
-
-        tl.replaceChildren();
-        if (pdf.ocr.has(pageNumber)) {
-          await render.promise;
-        } else {
-          textLayer = new TextLayer({
-            textContentSource: page.streamTextContent(),
-            container: tl,
-            viewport,
+          // Draw on a spare canvas and swap it in when finished.
+          const spare = document.createElement("canvas");
+          spare.width = Math.floor(viewport.width * ratio);
+          spare.height = Math.floor(viewport.height * ratio);
+          const render = page.render({
+            canvas: spare,
+            viewport: page.getViewport({ scale: scale * ratio, rotation: turn }),
           });
-          await Promise.all([render.promise, textLayer.render()]);
+          renderTask = render;
+
+          tl.replaceChildren();
+          if (pdf.ocr.has(pageNumber)) {
+            await render.promise;
+          } else {
+            textLayer = new TextLayer({
+              textContentSource: page.streamTextContent(),
+              container: tl,
+              viewport,
+            });
+            await Promise.all([render.promise, textLayer.render()]);
+          }
+          if (cancelled) {
+            spare.width = 0;
+            return;
+          }
+          cv.width = spare.width;
+          cv.height = spare.height;
+          cv.getContext("2d")?.drawImage(spare, 0, 0);
+          spare.width = 0;
+          drawnAt.current = rotation;
+          setPainted(true);
+          setFailed(false);
+          setTextReady(true);
+        } catch (e) {
+          if ((e as { name?: string }).name !== "RenderingCancelledException" && !cancelled) {
+            console.error(`Page ${pageNumber} failed to render`, e);
+            setFailed(true);
+          }
         }
-        if (!cancelled) setTextReady(true);
-      } catch (e) {
-        if ((e as { name?: string }).name !== "RenderingCancelledException" && !cancelled) {
-          console.error(`Page ${pageNumber} failed to render`, e);
-        }
-      }
-    })();
+      },
+      drawnAt.current === rotation ? 90 : 0,
+    );
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       setTextReady(false);
       renderTask?.cancel();
       textLayer?.cancel();
       clearMarks(pageNumber);
-      // Free memory for pages that scrolled far away.
-      cv.width = 0;
-      cv.height = 0;
       tl.replaceChildren();
     };
-  }, [near, pdf, pageNumber, scale, rotation, onMeasured]);
+  }, [near, pdf, pageNumber, scale, rotation, onMeasured, attempt]);
 
   // Mark search matches once the text is on screen.
   useEffect(() => {
@@ -221,6 +257,9 @@ export const PageView = memo(function PageView({
       ref={wrapper}
       className="gm-page"
       data-page={pageNumber}
+      data-painted={painted && near}
+      aria-label={`Page ${pageNumber}`}
+      role="group"
       style={{ width, height, ["--total-scale-factor" as string]: scale }}
     >
       <canvas ref={canvas} style={{ width, height }} />
@@ -279,6 +318,19 @@ export const PageView = memo(function PageView({
       </svg>
 
       <div ref={text} className="textLayer" />
+      {failed && (
+        <div className="gm-page-error" role="alert">
+          <p>This page couldn't be drawn.</p>
+          <button
+            onClick={() => {
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      )}
       {ocrWords && (
         <OcrTextLayer
           ref={ocrLayer}
@@ -319,4 +371,21 @@ export const PageView = memo(function PageView({
       )}
     </div>
   );
-});
+}
+
+/**
+ * A page is redrawn only when something it shows changed. Each page gets a fresh array of its
+ * marks whenever the document does, so those are compared one by one rather than by identity.
+ */
+function samePage(prev: PageViewProps, next: PageViewProps): boolean {
+  for (const key of Object.keys(next) as (keyof PageViewProps)[]) {
+    if (key === "annotations") continue;
+    if (!Object.is(prev[key], next[key])) return false;
+  }
+  return (
+    prev.annotations.length === next.annotations.length &&
+    prev.annotations.every((a, i) => a === next.annotations[i])
+  );
+}
+
+export const PageView = memo(PageViewImpl, samePage);
