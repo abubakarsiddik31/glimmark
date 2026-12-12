@@ -208,13 +208,6 @@
   display: block;
 }
 
-@media (prefers-color-scheme: dark) {
-  .gm-hl-layer {
-    mix-blend-mode: normal;
-    opacity: 0.55;
-  }
-}
-
 /* Recognized text (scanned pages) -------------------------------------- */
 
 /*
@@ -251,4 +244,37 @@
   top: 0;
   font-style: normal;
   white-space: pre;
+}
+
+/* Loading and failure states ------------------------------------------------- */
+
+.gm-doc {
+  overflow-anchor: none;
+}
+
+.gm-doc[aria-busy="true"]:empty::before {
+  content: "";
+  flex: none;
+  width: min(612px, 100%);
+  aspect-ratio: 612 / 792;
+  background-color: #fff;
+  border-radius: 2px;
+}
+
+.gm-page[data-painted="false"] {
+  background-color: #fff;
+}
+
+.gm-page-error {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgb(255 255 255 / 0.92);
+  color: #1c1917;
+  text-align: center;
 }
