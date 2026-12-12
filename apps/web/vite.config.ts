@@ -24,12 +24,14 @@ export default defineConfig({
         ],
       },
       manifest: {
+        id: "/",
         name: "Glimmark",
         short_name: "Glimmark",
         description: "Highlight PDFs anywhere. Highlights sync through your own Google Drive.",
         theme_color: "#fbf9f4",
         background_color: "#fbf9f4",
         display: "standalone",
+        categories: ["productivity", "books"],
         start_url: "/",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
@@ -42,6 +44,8 @@ export default defineConfig({
           },
         ],
         file_handlers: [{ action: "/", accept: { "application/pdf": [".pdf"] } }],
+        // Opening a PDF with Glimmark while it is already running reuses that window.
+        launch_handler: { client_mode: ["focus-existing", "auto"] },
       } as never,
     }),
   ],
