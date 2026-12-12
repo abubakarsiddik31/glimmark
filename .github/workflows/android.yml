@@ -1,0 +1,70 @@
+name: Android
+
+# Builds a debug APK of the Android app, so a change to the app or to anything it shares is known
+# to compile before someone has to open Android Studio. The APK is uploaded as an artifact: it can
+# be installed on a phone, which is how the manual checklist in apps/mobile/README.md is run.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/android.yml"
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      # Capacitor 9 compiles with Java 21 (its Gradle files say VERSION_21).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # Caches Gradle's downloads and build cache between runs; only main writes it.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: apps/mobile/android
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - run: pnpm install --frozen-lockfile
+      - name: Unit tests for the Android shell
+        run: pnpm --filter @glimmark/mobile test
+      - name: Build the web app and copy it into the Android project
+        run: |
+          pnpm --filter @glimmark/mobile build
+          pnpm --filter @glimmark/mobile exec cap sync android
+
+      # The runner image has the Android SDK. Accepting the licenses lets Gradle download any
+      # platform or build tools the image does not have yet.
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Build the debug APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glimmark-debug-apk
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
