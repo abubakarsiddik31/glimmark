@@ -4,10 +4,13 @@ import type { Storage } from "./storage";
 
 /**
  * Loads one document's highlights from local storage and saves every change back.
- * `update` takes a pure function, so each edit is a new immutable document.
+ * `update` takes a pure function, so each edit is a new immutable document. When saving fails
+ * (for example the device is full) `saveError` is set, the edits stay in memory, and `flush`
+ * tries again.
  */
 export function useGlimmarkDoc(storage: Storage, fingerprint: string, title?: string) {
   const [doc, setDoc] = useState<GlimmarkDoc>();
+  const [saveError, setSaveError] = useState<unknown>();
   const latest = useRef<GlimmarkDoc | undefined>(undefined);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -16,7 +19,14 @@ export function useGlimmarkDoc(storage: Storage, fingerprint: string, title?: st
     clearTimeout(timer.current);
     if (dirty.current && latest.current) {
       dirty.current = false;
-      void storage.putDoc(latest.current);
+      storage.putDoc(latest.current).then(
+        () => setSaveError(undefined),
+        (error: unknown) => {
+          // Keep the change marked unsaved so the next flush (or the retry button) tries again.
+          dirty.current = true;
+          setSaveError(error ?? new Error("save failed"));
+        },
+      );
     }
   }, [storage]);
 
@@ -70,5 +80,5 @@ export function useGlimmarkDoc(storage: Storage, fingerprint: string, title?: st
     [flush],
   );
 
-  return { doc, update, adopt, flush };
+  return { doc, update, adopt, flush, saveError };
 }
