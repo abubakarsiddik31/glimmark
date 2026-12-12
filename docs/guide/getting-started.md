@@ -10,13 +10,13 @@ and saves your marks as small files in a folder you choose, so any device that c
 shows the same marks.
 
 ::: info Where things stand
-The web app works today. The Windows and Android apps are built but still being tested, and nothing
-is hosted yet, so for now you run Glimmark from source. See [platform support](/reference/platform-support).
+The web app works today and is hosted: [open the web app](https://abubakarsiddik31.github.io/glimmark/app/). The Windows and Android apps are
+built but still being tested and have no downloads yet. See [platform support](/reference/platform-support).
 :::
 
 ## Run the web app
 
-You need [Node.js](https://nodejs.org) 24 and [pnpm](https://pnpm.io) 10.
+The quickest way is the [hosted web app](https://abubakarsiddik31.github.io/glimmark/app/). To run it from source instead, you need [Node.js](https://nodejs.org) 24 and [pnpm](https://pnpm.io) 10.
 
 ```sh
 git clone https://github.com/abubakarsiddik31/glimmark.git

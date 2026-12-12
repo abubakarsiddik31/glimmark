@@ -5,8 +5,8 @@ description: What the Glimmark web app can do in each browser, and how to instal
 
 # Web app
 
-The web app is the reference version of Glimmark, and the one that works today. Run it from source
-with the steps in [Getting started](/guide/getting-started).
+The web app is the reference version of Glimmark, and the one that works today. [Open the hosted web
+app](https://abubakarsiddik31.github.io/glimmark/app/), or run it from source with the steps in [Getting started](/guide/getting-started).
 
 ## Browsers
 
