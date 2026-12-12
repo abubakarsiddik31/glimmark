@@ -1,45 +1,117 @@
-# Glimmark
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/glimmark-wordmark-dark.svg" />
+    <img src="assets/logo/glimmark-wordmark.svg" alt="Glimmark" width="360" />
+  </picture>
+</h1>
 
-Highlight PDFs on your phone, see them on your PC. Highlights, notes and reading position are saved
-in a **folder you pick in your Google Drive** and synced by the Drive app you already have — no
-Glimmark server, no account, no API keys, no cost.
+<p align="center">
+  Highlight PDFs on your phone, see them on your PC. Highlights sync through a folder in your Google Drive. No accounts, no API keys.
+</p>
 
-## Layout
+<p align="center">
+  <a href="https://github.com/abubakarsiddik31/glimmark/actions/workflows/ci.yml"><img src="https://github.com/abubakarsiddik31/glimmark/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
+</p>
 
-| Path              | What                                                                                   |
-| ----------------- | -------------------------------------------------------------------------------------- |
-| `apps/web`        | PWA (reference host, works anywhere)                                                   |
-| `apps/mobile`     | Android app (Capacitor)                                                                |
-| `apps/windows`    | Windows app (Tauri 2)                                                                  |
-| `packages/core`   | Data model, conflict-free merge, sync engine, folder storage (pure TypeScript, tested) |
-| `packages/viewer` | PDF.js rendering, fingerprinting, highlight overlay                                    |
-| `packages/app`    | Shared React UI used by all three apps                                                 |
-| `design-system/`  | Design tokens and rules                                                                |
-| `docs/`           | Product brief, architecture, roadmap, design                                           |
+> **Status: early development.** The web app works today. The Android and Windows apps and OCR for
+> scanned PDFs are being built right now. Nothing is released or hosted yet, so you run it from source
+> (see [Quick start](#quick-start)).
+
+![Glimmark reader with colored highlights and the selection toolbar](docs/images/reader.png)
+
+## Why Glimmark
+
+Most PDF readers either write your highlights into the PDF (two devices edit one file, and you get
+conflicted copies) or lock them in a vendor's cloud behind an account. If your papers and books already
+live in Google Drive, you shouldn't need either.
+
+Glimmark keeps the PDF untouched and saves your highlights, notes and reading position as small files in
+**a folder you pick**. The Google Drive app you already have syncs that folder. Glimmark itself has no
+server, no sign-in and no Google API keys, so there is nothing to host and nothing to pay for.
+
+## How it works
+
+1. You pick one folder, for example `My Drive/Glimmark`, once per device.
+2. Each device writes **only its own file per PDF**: `<pdf-fingerprint>.<device-id>.glimmark.json`.
+   Since every file has exactly one writer, your sync service never creates "conflicted copy" files.
+3. When you open a PDF, Glimmark reads every device's file for it and merges them. The merge is
+   conflict-free: the same set of files always gives the same result, in any order, so two devices
+   highlighting offline never lose anything and you are never asked to resolve anything.
+4. PDFs are identified by a hash of their content, not by name or location, so renaming or moving a file
+   keeps its highlights. Your PDFs are never copied into the folder and never rewritten unless you save.
+
+The same idea works with any folder-syncing service (Dropbox, OneDrive, Syncthing), because Glimmark only
+needs a folder. Details: [docs/01-architecture.md](docs/01-architecture.md).
+
+## Features
+
+Works today in the web app:
+
+- **Highlights:** five marker colors, plus underline and strikethrough, a note on any mark, and a
+  highlights panel that jumps to each one.
+- **Edge-style PDF tools:** contents and page thumbnails, zoom and fit, rotate, one or two page views,
+  find in document, draw, add text, erase, full screen.
+- **Read aloud:** uses the voices your browser provides.
+- **Save and print with your marks:** writes highlights and drawings into a copy of the PDF as standard
+  annotations, so other apps can read them. Your original is never changed.
+- **Folder sync:** the flow above, on desktop Chrome and Edge. Other browsers can read and highlight
+  locally but cannot pick a sync folder yet.
+- **Offline first:** everything is stored on the device; sync catches up when the folder is reachable.
+
+In progress (being implemented now):
+
+- OCR for scanned PDFs, on-device, so they can be searched and highlighted.
+- Android app (Capacitor) and Windows app (Tauri). Both are scaffolded but not usable yet.
+
+Planned: export highlights as Markdown, CSV or JSON, tags and bookmarks, library search. See the
+[roadmap](docs/02-roadmap.md).
+
+| Library and sync folder                                                      | Highlights panel                                                          |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ![Library with the sync-folder card and three PDFs](docs/images/library.png) | ![Highlights panel listing marks with a note](docs/images/highlights.png) |
 
 ## Quick start
 
-Requires Node 22+ and pnpm.
+Requires [Node.js](https://nodejs.org) 24 and [pnpm](https://pnpm.io) 10.
 
-```powershell
+```sh
+git clone https://github.com/abubakarsiddik31/glimmark.git
+cd glimmark
 pnpm install
-pnpm dev          # web app at http://localhost:5173 (add ?test-folder to sync into browser storage)
-pnpm typecheck
-pnpm test
+pnpm dev
 ```
 
-Android and Windows shells have their own setup notes: [apps/mobile](apps/mobile/README.md),
-[apps/windows](apps/windows/README.md).
+Open <http://localhost:5173>, choose **Add PDF**, and select some text. To try folder sync, choose a
+folder in your Google Drive for desktop (or any local folder) in desktop Chrome or Edge.
 
-## Docs
+Before sending a change, run the full check (formatting, lint, types, tests):
 
-1. [Product brief and feature map](docs/00-product-brief.md)
-2. [Architecture](docs/01-architecture.md)
-3. [Roadmap](docs/02-roadmap.md)
-4. [Design](docs/03-design.md)
+```sh
+pnpm check
+```
 
-## Status
+## Repository layout
 
-The web app reads PDFs, saves highlights and notes on the device, and syncs them through a chosen
-folder (desktop Chrome or Edge). Next: an Android spike to confirm Drive folders are writable from the
-file picker, then the Windows and Android apps; see the roadmap.
+| Path              | What                                                                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`        | Web app and PWA, the reference host                                                                                                            |
+| `apps/mobile`     | Android shell ([Capacitor](apps/mobile/README.md)), in progress                                                                                |
+| `apps/windows`    | Windows shell ([Tauri 2](apps/windows/README.md)), in progress                                                                                 |
+| `packages/core`   | Data model, conflict-free merge, sync engine, folder storage (pure TypeScript, tested)                                                         |
+| `packages/viewer` | PDF.js rendering, content fingerprints, highlight overlay                                                                                      |
+| `packages/app`    | Shared React UI used by all three apps                                                                                                         |
+| `design-system/`  | Design tokens and rules                                                                                                                        |
+| `docs/`           | [Product brief](docs/00-product-brief.md), [architecture](docs/01-architecture.md), [roadmap](docs/02-roadmap.md), [design](docs/03-design.md) |
+| `assets/logo/`    | Logo sources. `pnpm icons` regenerates every app icon from them                                                                                |
+
+## Contributing
+
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md): it covers setup,
+`pnpm check`, and the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) format used
+for commit messages. Use [GitHub Issues](https://github.com/abubakarsiddik31/glimmark/issues) for bugs
+and ideas.
+
+## License
+
+[MIT](LICENSE) © Abu Bakar Siddik
