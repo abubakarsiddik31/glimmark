@@ -116,7 +116,21 @@ button:hover:not(:disabled) {
   border-color: var(--ink-subtle);
 }
 
-button:active:not(:disabled) {
+/* Pressed states, only where a button has a background of its own to change. */
+button:not(
+    .gm-ghost,
+    .gm-primary,
+    .gm-swatch,
+    .gm-card-open,
+    .gm-dot,
+    .gm-tab,
+    .gm-menu-item,
+    .gm-hl-quote,
+    .gm-thumb,
+    .gm-toc-link,
+    .gm-toc-toggle,
+    .gm-choices button
+  ):active:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 12%, var(--surface));
 }
 
@@ -124,8 +138,14 @@ button.gm-primary:active:not(:disabled) {
   background: color-mix(in srgb, var(--primary) 82%, var(--paper));
 }
 
-button.gm-ghost:active:not(:disabled) {
+button.gm-ghost:active:not(:disabled),
+.gm-menu-item:active:not(:disabled),
+.gm-tab:active:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+
+.gm-swatch:active:not(:disabled) {
+  background: color-mix(in srgb, var(--on-primary) 22%, transparent);
 }
 
 button:disabled {
