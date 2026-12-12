@@ -171,3 +171,18 @@ describe("the library", () => {
     expect(await screen.findByText(names.gamma, TITLE)).toBeTruthy();
   });
 });
+
+describe("starting up", () => {
+  it("still opens the library when the saved sync folder can't be restored", async () => {
+    const adapter: PlatformAdapter = {
+      platform: "web",
+      pickPdfs: async () => [],
+      restoreSyncFolder: async () => {
+        throw new Error("handle is gone");
+      },
+    };
+    render(<GlimmarkApp platform={adapter} />);
+    expect(await screen.findByText(/start your library|search your library/i)).toBeTruthy();
+    expect(screen.queryByText(/can't store anything/i)).toBeNull();
+  });
+});

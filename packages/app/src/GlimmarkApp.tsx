@@ -87,10 +87,11 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
   // --- Start up ------------------------------------------------------------------------------
   useEffect(() => {
     void (async () => {
+      let manager: SyncManager;
       try {
         const storage = await openStorage();
         const [deviceId, list] = await Promise.all([storage.deviceId(), storage.listLibrary()]);
-        const manager = new SyncManager(
+        manager = new SyncManager(
           {
             get: (fp) => storage.getDoc(fp),
             put: (doc) => storage.putDoc(doc),
@@ -101,8 +102,14 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
         setSession({ storage, deviceId, manager });
         setEntries(list);
         setBootError(false);
+      } catch {
+        setBootError(true);
+        return;
+      }
 
-        // Pick up the folder chosen last time.
+      // Pick up the folder chosen last time. A folder that can't be restored only turns sync off:
+      // it must never keep the reader out of their own documents.
+      try {
         const saved = await platform.restoreSyncFolder?.();
         if (!saved) return;
         setFolder(saved);
@@ -113,7 +120,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           manager.setFolder(undefined, true);
         }
       } catch {
-        setBootError(true);
+        manager.setFolder(undefined);
       }
     })();
   }, [platform, bootAttempt]);
