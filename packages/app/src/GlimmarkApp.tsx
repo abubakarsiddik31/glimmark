@@ -59,7 +59,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
   const [bootAttempt, setBootAttempt] = useState(0);
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const [counts, setCounts] = useState<ReadonlyMap<string, number>>(new Map());
+  const [counts, setCounts] = useState<ReadonlyMap<string, number>>();
   const [coverRevision, setCoverRevision] = useState(0);
   const [reading, setReading] = useState<{ entry: LibraryEntry; pdf: LoadedPdf }>();
   const [opening, setOpening] = useState<string>();

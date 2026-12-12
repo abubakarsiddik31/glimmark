@@ -38,8 +38,8 @@ const ICON = { size: 20, strokeWidth: 1.75, "aria-hidden": true } as const;
 interface Props {
   /** The documents to list. Ones just removed (and still undoable) are left out by the caller. */
   entries: LibraryEntry[];
-  /** Highlights per document, by id. Missing while still being counted. */
-  highlightCounts: ReadonlyMap<string, number>;
+  /** Highlights per document, by id (a document with none may be absent). Undefined while counting. */
+  highlightCounts: ReadonlyMap<string, number> | undefined;
   loadCover(id: string): Promise<Blob | undefined>;
   /** Changes when a cover has just been made. */
   coverRevision: number;
@@ -190,7 +190,7 @@ export function LibraryScreen({
                   <Card
                     key={entry.id}
                     entry={entry}
-                    highlights={highlightCounts.get(entry.id)}
+                    highlights={highlightCounts ? (highlightCounts.get(entry.id) ?? 0) : undefined}
                     loadCover={loadCover}
                     coverRevision={coverRevision}
                     opening={opening === entry.id}
