@@ -238,13 +238,21 @@ pub async fn folder_write(
         return Err(CmdError::new("io", "the file is too large"));
     }
     let root = state.root()?;
-    if let Ok(mut recent) = state.recent.lock() {
-        recent.note(&name, Instant::now());
-    }
-    spawn_blocking(move || fsio::write_atomic(&root, &name, content.as_bytes()))
+    let note = |name: &str| {
+        if let Ok(mut recent) = state.recent.lock() {
+            recent.note(name, Instant::now());
+        }
+    };
+    note(&name);
+    let written = name.clone();
+    let result = spawn_blocking(move || fsio::write_atomic(&root, &name, content.as_bytes()))
         .await
-        .map_err(|e| CmdError::new("io", e.to_string()))?
-        .map_err(Into::into)
+        .map_err(|e| CmdError::new("io", e.to_string()))?;
+    // The change Windows reports arrives when the rename lands, which can be seconds after the
+    // note above if the sync client held the file (the write retries). Note it again so that
+    // report is still recognised as our own.
+    note(&written);
+    result.map_err(Into::into)
 }
 
 #[cfg(test)]
