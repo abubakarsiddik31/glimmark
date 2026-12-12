@@ -214,3 +214,32 @@
     opacity: 0.55;
   }
 }
+
+/* Recognized text (scanned pages) -------------------------------------- */
+
+/*
+ * One em of this font is exactly the height of its text box (80 % ascent + 20 % descent, no line
+ * gap), whichever system font backs it, so the selection rectangles of a recognized word match
+ * the box the engine found.
+ */
+@font-face {
+  font-family: "gm-ocr";
+  src:
+    local("Arial"), local("Helvetica Neue"), local("Helvetica"), local("Liberation Sans"),
+    local("Roboto"), local("Noto Sans"), local("DejaVu Sans");
+  ascent-override: 80%;
+  descent-override: 20%;
+  line-gap-override: 0%;
+}
+
+.gm-page .gm-ocr-layer {
+  font-family: "gm-ocr", sans-serif;
+  line-height: 1;
+}
+
+.gm-ocr-turn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}

@@ -9,8 +9,9 @@ import {
   type Rotation,
 } from "@glimmark/core";
 import { TextLayer } from "pdfjs-dist";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { clearMarks, markPage } from "./findMarks";
+import { OcrTextLayer } from "./ocr/OcrTextLayer";
 import type { LoadedPdf } from "./pdf";
 import { TextBox } from "./TextBox";
 import type { FindOptions, Pen, Tool, ToolHandlers } from "./types";
@@ -61,9 +62,19 @@ export const PageView = memo(function PageView({
   const wrapper = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
+  const ocrLayer = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [textReady, setTextReady] = useState(false);
   const [live, setLive] = useState<Point[]>();
+
+  // Text recognized from a scanned page replaces the (empty) PDF.js text layer.
+  const ocrWords = useSyncExternalStore(
+    useCallback(
+      (notify: () => void) => pdf.ocr.subscribePage(pageNumber, notify),
+      [pdf, pageNumber],
+    ),
+    () => pdf.ocr.get(pageNumber),
+  );
 
   useEffect(() => {
     const el = wrapper.current;
@@ -107,12 +118,16 @@ export const PageView = memo(function PageView({
         renderTask = render;
 
         tl.replaceChildren();
-        textLayer = new TextLayer({
-          textContentSource: page.streamTextContent(),
-          container: tl,
-          viewport,
-        });
-        await Promise.all([render.promise, textLayer.render()]);
+        if (pdf.ocr.has(pageNumber)) {
+          await render.promise;
+        } else {
+          textLayer = new TextLayer({
+            textContentSource: page.streamTextContent(),
+            container: tl,
+            viewport,
+          });
+          await Promise.all([render.promise, textLayer.render()]);
+        }
         if (!cancelled) setTextReady(true);
       } catch (e) {
         if ((e as { name?: string }).name !== "RenderingCancelledException" && !cancelled) {
@@ -136,12 +151,12 @@ export const PageView = memo(function PageView({
 
   // Mark search matches once the text is on screen.
   useEffect(() => {
-    const tl = text.current;
+    const tl = ocrWords ? ocrLayer.current : text.current;
     if (!textReady || !tl) return;
     const active = markPage(tl, pageNumber, find, activeNth);
     if (active) onFindActive(active);
     return () => clearMarks(pageNumber);
-  }, [textReady, find, activeNth, pageNumber, onFindActive]);
+  }, [textReady, ocrWords, find, activeNth, pageNumber, onFindActive]);
 
   const quarter = rotation % 180 !== 0;
   const baseW = size.w * scale;
@@ -264,6 +279,15 @@ export const PageView = memo(function PageView({
       </svg>
 
       <div ref={text} className="textLayer" />
+      {ocrWords && (
+        <OcrTextLayer
+          ref={ocrLayer}
+          words={ocrWords}
+          width={baseW}
+          height={baseH}
+          rotation={rotation}
+        />
+      )}
 
       {texts.map((a) => (
         <TextBox
