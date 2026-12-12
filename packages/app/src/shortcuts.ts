@@ -39,7 +39,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: [["D"]], label: "Draw tool" },
       { keys: [["T"]], label: "Add text tool" },
       { keys: [["E"]], label: "Erase tool" },
-      { keys: [["1"], ["5"]], label: "Highlight the selection in a color" },
+      { keys: [["1–5"]], label: "Highlight the selection in a color" },
       { keys: [["Esc"]], label: "Leave the tool, clear the selection" },
     ],
   },
