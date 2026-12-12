@@ -19,6 +19,29 @@ This page is for people who want to read, back up or build on Glimmark's data.
 Each device writes only its own file, so a file has one writer and sync services cannot make
 conflicted copies.
 
+## Library file
+
+```text
+library.<deviceId>.glimmark.json
+```
+
+One per device. It lists that device's PDFs so other devices can show what they are missing:
+
+```ts
+Catalog { version: 1, deviceId: string, entries: Record<fingerprint, {
+  fingerprint: string, name: string, numPages: number, page: number, openedAt: number
+}> }
+```
+
+A device reads every other device's library file and ignores its own. Nothing in it is a PDF; the
+PDFs themselves are never copied into the folder.
+
+## Merging and clocks
+
+Edits carry a timestamp from a clock that is never earlier than any edit this device has seen, so a
+device whose clock is wrong cannot lose to an older edit. Deleted marks are kept for 90 days and then
+dropped; a device that stays offline for longer than that could bring a deleted mark back.
+
 ## Contents
 
 Each file is a JSON document for one PDF.

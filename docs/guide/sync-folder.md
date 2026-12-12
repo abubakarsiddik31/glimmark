@@ -35,7 +35,9 @@ One small file per device for each PDF:
 ```
 
 Because each file has a single writer, sync services never create "conflicted copy" files. Your PDFs
-are never copied into the folder. See the [file format](/reference/sync-file-format).
+are never copied into the folder. Each device also lists its PDFs in the folder, so on your other
+devices they appear under **On your other devices**: add the PDF there and your highlights and place
+are already waiting. See the [file format](/reference/sync-file-format).
 
 ## When it syncs
 

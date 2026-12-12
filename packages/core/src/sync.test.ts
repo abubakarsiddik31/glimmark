@@ -111,3 +111,23 @@ describe("syncAll", () => {
     expect(errors.map((e) => e.fingerprint)).toEqual(["bad"]);
   });
 });
+
+describe("old tombstones", () => {
+  it("are dropped once they are older than 90 days, and not before", async () => {
+    const DAY = 24 * 3600 * 1000;
+    const old = withAnnotation("fp", "gone", "a", 1_000);
+    old.annotations.gone!.deleted = true;
+    const recent = withAnnotation("fp", "kept", "a", 1_000 + 80 * DAY);
+    recent.annotations.kept!.deleted = true;
+    const doc: GlimmarkDoc = {
+      ...old,
+      annotations: { ...old.annotations, ...recent.annotations },
+    };
+    const local = new MemStore();
+    const remote = new MemStore();
+    local.docs.set("fp", doc);
+    await syncDocument("fp", local, remote, 1_000 + 100 * DAY);
+    expect(Object.keys(local.docs.get("fp")!.annotations)).toEqual(["kept"]);
+    expect(Object.keys(remote.docs.get("fp")!.annotations)).toEqual(["kept"]);
+  });
+});

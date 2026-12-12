@@ -110,12 +110,12 @@ describe("two devices through one real folder", () => {
     const folder = new DiskFolder(dir);
     const pc = device(folder, "pc");
     const phone = device(folder, "phone");
-    await pc.local.put(mark("a", "pc", 1000));
+    await pc.local.put(mark("a", "pc", Date.now() - 2000));
     await pc.manager.syncAll();
     await phone.local.put(emptyDoc("fp1"));
     await phone.manager.syncAll();
 
-    await phone.local.put(removeAnnotation(phone.local.docs.get("fp1")!, "a", "phone", 3000));
+    await phone.local.put(removeAnnotation(phone.local.docs.get("fp1")!, "a", "phone", Date.now()));
     await phone.manager.syncAll();
     await pc.manager.syncAll();
     expect(pc.local.docs.get("fp1")!.annotations.a?.deleted).toBe(true);

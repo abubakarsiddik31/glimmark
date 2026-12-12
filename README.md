@@ -40,6 +40,9 @@ server, no sign-in and no Google API keys, so there is nothing to host and nothi
    highlighting offline never lose anything and you are never asked to resolve anything.
 4. PDFs are identified by a hash of their content, not by name or location, so renaming or moving a file
    keeps its highlights. Your PDFs are never copied into the folder and never rewritten unless you save.
+5. Each device also writes a small `library.<device-id>.glimmark.json` listing its PDFs (name, page count,
+   where you are). Your other devices show these under **On your other devices**, so a new device knows
+   what you have, and opening a PDF there continues from the page you stopped on.
 
 The same idea works with any folder-syncing service (Dropbox, OneDrive, Syncthing), because Glimmark only
 needs a folder. Details: [docs/01-architecture.md](docs/01-architecture.md).

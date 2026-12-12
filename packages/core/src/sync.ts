@@ -1,4 +1,4 @@
-import { docsEqual, emptyDoc, mergeDocs } from "./merge";
+import { docsEqual, emptyDoc, mergeDocs, pruneTombstones } from "./merge";
 import type { GlimmarkDoc } from "./types";
 
 /** Where documents are kept on this device. Implemented with IndexedDB in the apps. */
@@ -14,6 +14,9 @@ export interface RemoteStore {
   put(doc: GlimmarkDoc): Promise<void>;
 }
 
+/** Deleted marks are forgotten after this long. A device offline for longer could bring one back. */
+export const TOMBSTONE_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+
 export type SyncResult = "unchanged" | "pulled" | "pushed" | "merged";
 
 /**
@@ -27,11 +30,16 @@ export async function syncDocument(
   fingerprint: string,
   local: LocalStore,
   remote: RemoteStore,
+  now: number = Date.now(),
 ): Promise<{ doc: GlimmarkDoc; result: SyncResult }> {
-  const [localDoc, remoteDoc] = await Promise.all([
+  const [storedLocal, storedRemote] = await Promise.all([
     local.get(fingerprint),
     remote.get(fingerprint),
   ]);
+  // Old tombstones are dropped on both sides before comparing, so a stale file from a device that
+  // never syncs again doesn't make everyone rewrite theirs on every sync.
+  const localDoc = storedLocal && pruneTombstones(storedLocal, now, TOMBSTONE_MAX_AGE_MS);
+  const remoteDoc = storedRemote && pruneTombstones(storedRemote, now, TOMBSTONE_MAX_AGE_MS);
 
   if (!localDoc && !remoteDoc) {
     return { doc: emptyDoc(fingerprint), result: "unchanged" };
@@ -39,7 +47,7 @@ export async function syncDocument(
 
   const merged = localDoc && remoteDoc ? mergeDocs(localDoc, remoteDoc) : (localDoc ?? remoteDoc)!;
 
-  const localChanged = !localDoc || !docsEqual(merged, localDoc);
+  const localChanged = !storedLocal || !docsEqual(merged, storedLocal);
   const remoteChanged = !remoteDoc || !docsEqual(merged, remoteDoc);
 
   if (localChanged) await local.put(merged);
