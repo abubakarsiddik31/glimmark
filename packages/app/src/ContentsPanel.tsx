@@ -5,6 +5,8 @@ import { useState } from "react";
 
 export type SideTab = "contents" | "pages";
 
+const TABS: SideTab[] = ["contents", "pages"];
+
 interface Props {
   pdf: LoadedPdf;
   tab: SideTab;
@@ -30,14 +32,33 @@ export function ContentsPanel({
   return (
     <aside className="gm-side" aria-label="Contents and pages">
       <header className="gm-panel-head">
-        <div className="gm-tabs" role="tablist">
-          {(["contents", "pages"] as const).map((t) => (
+        <div className="gm-tabs" role="tablist" aria-label="Sidebar">
+          {TABS.map((t) => (
             <button
               key={t}
+              id={`gm-tab-${t}`}
               role="tab"
               aria-selected={tab === t}
+              aria-controls="gm-side-panel"
+              tabIndex={tab === t ? 0 : -1}
               className="gm-tab"
               onClick={() => onTab(t)}
+              onKeyDown={(e) => {
+                // Arrow keys move between tabs, as in any tab list.
+                const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                const next =
+                  e.key === "Home"
+                    ? TABS[0]
+                    : e.key === "End"
+                      ? TABS[TABS.length - 1]
+                      : step
+                        ? TABS[(TABS.indexOf(t) + step + TABS.length) % TABS.length]
+                        : undefined;
+                if (!next) return;
+                e.preventDefault();
+                onTab(next);
+                document.getElementById(`gm-tab-${next}`)?.focus();
+              }}
             >
               {t === "contents" ? "Contents" : "Pages"}
             </button>
@@ -49,22 +70,29 @@ export function ContentsPanel({
         </button>
       </header>
 
-      {tab === "pages" ? (
-        <Thumbnails pdf={pdf} current={page} rotation={rotation} onSelect={onGoTo} />
-      ) : outline === undefined ? (
-        <p className="gm-panel-empty" aria-busy="true">
-          Loading contents…
-        </p>
-      ) : outline.length === 0 ? (
-        <div className="gm-panel-empty">
-          <h3>No contents</h3>
-          <p>This PDF has no table of contents. Use Pages to jump around.</p>
-        </div>
-      ) : (
-        <nav className="gm-toc" aria-label="Table of contents">
-          <OutlineList nodes={outline} onGoTo={onGoTo} />
-        </nav>
-      )}
+      <div
+        id="gm-side-panel"
+        role="tabpanel"
+        aria-labelledby={`gm-tab-${tab}`}
+        className="gm-side-body"
+      >
+        {tab === "pages" ? (
+          <Thumbnails pdf={pdf} current={page} rotation={rotation} onSelect={onGoTo} />
+        ) : outline === undefined ? (
+          <p className="gm-panel-empty" aria-busy="true">
+            Loading contents…
+          </p>
+        ) : outline.length === 0 ? (
+          <div className="gm-panel-empty">
+            <h3>No contents</h3>
+            <p>This PDF has no table of contents. Use Pages to jump around.</p>
+          </div>
+        ) : (
+          <nav className="gm-toc" aria-label="Table of contents">
+            <OutlineList nodes={outline} onGoTo={onGoTo} />
+          </nav>
+        )}
+      </div>
     </aside>
   );
 }

@@ -9,7 +9,9 @@
   --primary: #292524;
   --on-primary: #fafaf9;
   --accent: #b45309;
-  --progress: #2f7d4f;
+  --progress: #2a7348;
+  /* Borders of text fields: 3:1 against the surface, unlike the decorative hairlines. */
+  --field-line: #8f8880;
   --warn: #92400e;
   --danger: #b91c1c;
 
@@ -39,6 +41,7 @@
     --on-primary: #171412;
     --accent: #f59e0b;
     --progress: #6fcf97;
+    --field-line: #756d64;
     --warn: #fbbf24;
     --danger: #f87171;
     color-scheme: dark;
@@ -144,6 +147,20 @@ button.gm-ghost:hover:not(:disabled) {
 
 button svg {
   flex: none;
+}
+
+input::placeholder {
+  color: var(--ink-subtle);
+  opacity: 1;
+}
+
+/* Touch screens get the full 44 px target height. */
+@media (pointer: coarse) {
+  .gm-tool,
+  .gm-menu-item,
+  .gm-tab {
+    min-height: 44px;
+  }
 }
 
 .gm-chip {
@@ -840,7 +857,7 @@ button svg[data-spinning] {
   height: 32px;
   padding: 0 6px;
   text-align: center;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius-s);
   background: var(--paper);
   color: var(--ink);
@@ -948,7 +965,7 @@ button svg[data-spinning] {
 
 .gm-aloud select {
   min-height: 40px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius-s);
   background: var(--paper);
   color: var(--ink);
@@ -1020,7 +1037,7 @@ button svg[data-spinning] {
   max-width: 360px;
   height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius-s);
   background: var(--paper);
   color: var(--ink);
@@ -1094,6 +1111,13 @@ button svg[data-spinning] {
   min-height: 0;
   background: var(--surface);
   border-right: 1px solid var(--line);
+}
+
+.gm-side-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .gm-side .gm-thumbs {
@@ -1195,7 +1219,7 @@ button svg[data-spinning] {
   z-index: 12;
   top: 12px;
   right: 12px;
-  opacity: 0.35;
+  opacity: 0.8;
   transition: opacity 150ms var(--ease);
 }
 
@@ -1287,7 +1311,7 @@ button svg[data-spinning] {
   min-height: 44px;
   width: 100%;
   padding: 0 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius-s);
   background: var(--surface);
   color: var(--ink);
