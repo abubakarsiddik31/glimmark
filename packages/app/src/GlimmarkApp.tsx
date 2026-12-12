@@ -188,6 +188,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           entry={reading.entry}
           pdf={reading.pdf}
           folderName={folder?.name}
+          createOcrEngine={platform.createOcrEngine}
           onBack={() => setReading(undefined)}
           onPage={savePage}
         />

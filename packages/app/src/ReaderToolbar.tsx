@@ -18,6 +18,7 @@ import {
   Printer,
   RotateCcw,
   RotateCw,
+  ScanText,
   Search,
   Square,
   Type,
@@ -44,6 +45,16 @@ export interface ReadAloudControls {
   onVoice(uri: string): void;
 }
 
+export interface OcrControls {
+  /** Recognition is running. */
+  running: boolean;
+  /** Some pages already have recognized text. */
+  hasText: boolean;
+  onStart(): void;
+  onCancel(): void;
+  onDiscard(): void;
+}
+
 interface Props {
   title: string;
   page: number;
@@ -59,6 +70,7 @@ interface Props {
   panelOpen: boolean;
   highlightCount: number;
   readAloud: ReadAloudControls;
+  ocr: OcrControls;
   onBack(): void;
   onGoToPage(page: number): void;
   onToggleSide(): void;
@@ -240,6 +252,15 @@ export function ReaderToolbar(p: Props) {
       >
         {() => <ReadAloudMenu {...p.readAloud} />}
       </Popover>
+      <Popover
+        label="Text recognition"
+        icon={<ScanText {...ICON} />}
+        pressed={p.ocr.running}
+        align="end"
+        className="gm-hide-narrow"
+      >
+        {(close) => <OcrMenu {...p.ocr} close={close} />}
+      </Popover>
       <Popover label="Save" icon={<Download {...ICON} />} align="end" className="gm-hide-narrow">
         {(close) => (
           <>
@@ -353,6 +374,12 @@ export function ReaderToolbar(p: Props) {
               >
                 {p.readAloud.state === "idle" ? "Read aloud" : "Stop reading"}
               </MenuItem>
+              <MenuItem
+                icon={<ScanText {...ICON} />}
+                onClick={run(p.ocr.running ? p.ocr.onCancel : p.ocr.onStart)}
+              >
+                {p.ocr.running ? "Cancel text recognition" : "Recognize text"}
+              </MenuItem>
               <MenuItem icon={<Download {...ICON} />} onClick={run(p.onSave)}>
                 Save with highlights and drawings
               </MenuItem>
@@ -423,6 +450,34 @@ function PageBox({
       <span aria-hidden="true">/ {numPages}</span>
       <span className="gm-sr">of {numPages}</span>
     </span>
+  );
+}
+
+function OcrMenu({ close, ...c }: OcrControls & { close(): void }) {
+  const run = (fn: () => void) => () => {
+    close();
+    fn();
+  };
+  return (
+    <>
+      {c.running ? (
+        <MenuItem icon={<ScanText {...ICON} />} onClick={run(c.onCancel)}>
+          Cancel text recognition
+        </MenuItem>
+      ) : (
+        <MenuItem icon={<ScanText {...ICON} />} onClick={run(c.onStart)}>
+          Recognize text in scanned pages
+        </MenuItem>
+      )}
+      {c.hasText && (
+        <MenuItem disabled={c.running} onClick={run(c.onDiscard)}>
+          Discard recognized text
+        </MenuItem>
+      )}
+      <p className="gm-menu-note">
+        Makes scanned pages searchable and selectable. Runs on this device and stays here.
+      </p>
+    </>
   );
 }
 

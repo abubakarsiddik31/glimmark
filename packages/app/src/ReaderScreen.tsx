@@ -33,18 +33,20 @@ import {
   type ZoomSetting,
 } from "@glimmark/viewer";
 import { Minimize2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ContentsPanel, type SideTab } from "./ContentsPanel";
 import { downloadBytes, downloadText, printPdf, saveAs } from "./exporting";
 import { FindBar } from "./FindBar";
 import { HighlightsPanel } from "./HighlightsPanel";
 import { ReaderToolbar } from "./ReaderToolbar";
+import { ScanBanner } from "./ScanBanner";
 import { SelectionToolbar } from "./SelectionToolbar";
 import type { LibraryEntry, Storage } from "./storage";
 import type { SyncManager } from "./sync/SyncManager";
 import { describeStatus, useSyncStatus } from "./sync/useSyncStatus";
 import { ToolOptions, type TextStyle } from "./ToolOptions";
 import { useGlimmarkDoc } from "./useGlimmarkDoc";
+import { useOcr, type OcrEngineFactory } from "./useOcr";
 import { usePref } from "./usePref";
 import { useReadAloud } from "./useReadAloud";
 
@@ -55,6 +57,8 @@ interface Props {
   entry: LibraryEntry;
   pdf: LoadedPdf;
   folderName?: string;
+  /** Host-provided text recognition; the shared browser engine is used when absent. */
+  createOcrEngine?: OcrEngineFactory;
   onBack(): void;
   onPage(page: number): void;
 }
@@ -76,6 +80,7 @@ export function ReaderScreen({
   entry,
   pdf,
   folderName,
+  createOcrEngine,
   onBack,
   onPage,
 }: Props) {
@@ -195,6 +200,16 @@ export function ReaderScreen({
 
   const readAloud = useReadAloud(pdf, go);
 
+  // --- Scanned pages -------------------------------------------------------------------------
+  const ocr = useOcr({
+    pdf,
+    storage,
+    currentPage: () => pageRef.current,
+    createEngine: createOcrEngine,
+  });
+  // Recognized text changes what find can see, so searches are redone when it does.
+  const ocrRevision = useSyncExternalStore(pdf.ocr.subscribe, () => pdf.ocr.revision);
+
   const onZoomTo = useCallback(
     (s: number) => setZoom({ mode: "custom", scale: clampScale(s) }),
     [setZoom],
@@ -203,6 +218,7 @@ export function ReaderScreen({
   const rotate = (direction: 1 | -1) => setRotation((r) => normalizeRotation(r + direction * 90));
 
   // --- Find ----------------------------------------------------------------------------------
+  const lastSearch = useRef("");
   useEffect(() => {
     if (!findOpen || !query) return;
     const abort = new AbortController();
@@ -210,6 +226,10 @@ export function ReaderScreen({
       void findInPdf(pdf, query, matchCase, abort.signal).then((counts) => {
         if (abort.signal.aborted) return;
         setResult({ query, matchCase, counts });
+        // Newly recognized pages only refresh the counts; a new search starts from the first match.
+        const key = `${matchCase}:${query}`;
+        if (lastSearch.current === key) return;
+        lastSearch.current = key;
         setMatchIndex(0);
         const first = counts[0];
         if (first && first.page !== pageRef.current) go(first.page);
@@ -219,7 +239,7 @@ export function ReaderScreen({
       clearTimeout(timer);
       abort.abort();
     };
-  }, [findOpen, query, matchCase, pdf, go]);
+  }, [findOpen, query, matchCase, pdf, go, ocrRevision]);
 
   const counts =
     result && result.query === query && result.matchCase === matchCase ? result.counts : [];
@@ -601,6 +621,13 @@ export function ReaderScreen({
               onRate: readAloud.setRate,
               onVoice: readAloud.setVoiceUri,
             }}
+            ocr={{
+              running: ocr.running,
+              hasText: pdf.ocr.size > 0,
+              onStart: () => void ocr.start(),
+              onCancel: ocr.cancel,
+              onDiscard: () => void ocr.discard(),
+            }}
             onBack={onBack}
             onGoToPage={go}
             onToggleSide={toggleSide}
@@ -627,6 +654,14 @@ export function ReaderScreen({
             onHighlightColor={setHighlightColor}
             onPen={setPen}
             onText={setTextStyle}
+          />
+          <ScanBanner
+            status={ocr.status}
+            offer={ocr.scanned && !ocr.dismissed}
+            onStart={() => void ocr.start()}
+            onCancel={ocr.cancel}
+            onDismiss={ocr.dismiss}
+            onClear={ocr.clearStatus}
           />
           {findOpen && (
             <FindBar
