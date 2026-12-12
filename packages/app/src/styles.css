@@ -250,10 +250,10 @@ input::placeholder {
 .gm-wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 20px;
+  gap: 12px;
+  font-size: 22px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .gm-brandmark {
@@ -441,6 +441,10 @@ button svg[data-spinning] {
   display: block;
   font-size: 13px;
   color: var(--ink-muted);
+}
+
+.gm-card-meta:last-child {
+  color: var(--ink-subtle);
 }
 
 .gm-progress {
@@ -1702,7 +1706,75 @@ kbd {
 
 /* Reduced motion (kept last so it wins over the rules above) ------------------- */
 
+/* Polish: one entrance for the library grid, lift on hover, press feedback. */
+@keyframes gm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.gm-grid > .gm-card {
+  animation: gm-rise 260ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+.gm-grid > .gm-card:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.gm-grid > .gm-card:nth-child(3) {
+  animation-delay: 75ms;
+}
+
+.gm-grid > .gm-card:nth-child(n + 4) {
+  animation-delay: 100ms;
+}
+
+.gm-card {
+  transition:
+    border-color 150ms var(--ease),
+    box-shadow 200ms var(--ease),
+    transform 200ms var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gm-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+}
+
+.gm-card:has(.gm-card-open:active) {
+  transform: scale(0.985);
+}
+
+button.gm-primary {
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    transform 140ms var(--ease);
+}
+
+button.gm-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.gm-empty .gm-brandmark {
+  filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--ink) 22%, transparent));
+  margin-bottom: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .gm-grid > .gm-card {
+    animation: none;
+  }
+
+  .gm-card:hover,
+  .gm-card:has(.gm-card-open:active),
+  button.gm-primary:active:not(:disabled) {
+    transform: none;
+  }
+
   * {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;

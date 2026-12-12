@@ -28,6 +28,7 @@ const { createCanvas, loadImage } = loadCanvas();
 const INK = "#292524";
 const PAPER = "#FBF9F4";
 
+const read_bin = (p) => readFileSync(at(p));
 const read = (p) => readFileSync(at(p), "utf8");
 const svg = (body, view = "0 0 512 512") =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" width="512" height="512">${body}</svg>`;
@@ -107,6 +108,9 @@ out(
     ),
   ),
 );
+
+out("apps/windows/public/favicon.svg", favicon);
+out("apps/windows/public/favicon.ico", read_bin("apps/web/public/favicon.ico"));
 
 // Android (Capacitor): `npx @capacitor/assets generate` reads apps/mobile/resources/
 out("apps/mobile/resources/icon-only.png", await raster(tile, 1024));

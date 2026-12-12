@@ -88,7 +88,7 @@ CI builds the installer on every change (`.github/workflows/windows.yml`) and up
 
 ### Icons
 
-`src-tauri/icons/` is generated from `assets/logo/*.svg` by `pnpm icons` (repo root).
+`src-tauri/icons/` is generated from `assets/logo/*.svg` by `pnpm icons` (repo root). The same run copies the favicon to `public/`.
 
 ### Troubleshooting
 

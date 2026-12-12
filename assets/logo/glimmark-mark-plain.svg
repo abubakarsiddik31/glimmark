@@ -1,16 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Glimmark">
   <title>Glimmark</title>
-  <g transform="translate(-30 16)">
-  <!-- page with a folded corner, outlined so it reads on any light or mid background -->
-  <path d="M140 72h160l84 84v252a16 16 0 0 1-16 16H140a16 16 0 0 1-16-16V88a16 16 0 0 1 16-16z" fill="#FBF9F4" stroke="#292524" stroke-width="24" stroke-linejoin="round"/>
-  <path d="M300 72l84 84h-68a16 16 0 0 1-16-16z" fill="#E4DED2" stroke="#292524" stroke-width="24" stroke-linejoin="round"/>
-  <path d="M170 196h112M170 240h76" stroke="#CFC8BB" stroke-width="22" stroke-linecap="round" fill="none"/>
-  <!-- the marker swipe -->
-  <g transform="rotate(-4 256 330)">
-    <path d="M92 388l40-96h300l-40 96z" fill="#FBDA83" stroke="#FBDA83" stroke-width="20" stroke-linejoin="round"/>
-    <path d="M170 340h156" stroke="#292524" stroke-width="22" stroke-linecap="round" fill="none"/>
-  </g>
-  <!-- glimmer on the marker tip -->
-  <path d="M424 210q0 38 38 38q-38 0-38 38q0-38-38-38q38 0 38-38z" fill="#F59E0B"/>
-</g>
+  <path d="M160 84H280L376 180V404a24 24 0 0 1-24 24H160a24 24 0 0 1-24-24V108a24 24 0 0 1 24-24z" fill="#FBF9F4" stroke="#292524" stroke-width="24" stroke-linejoin="round"/>
+  <path d="M176 192h120M176 236h76" stroke="#CFC8BB" stroke-width="22" stroke-linecap="round" fill="none"/>
+  <g transform="rotate(-4 256 334)"><path d="M104 380l34-92h272l-34 92z" fill="#FBDA83" stroke="#FBDA83" stroke-width="20" stroke-linejoin="round"/><path d="M178 334h130" stroke="#292524" stroke-width="22" stroke-linecap="round" fill="none"/></g>
+  <path d="M354 62q0 48 48 48q-48 0 -48 48q0 -48 -48 -48q48 0 48 -48z" fill="#F59E0B"/>
 </svg>

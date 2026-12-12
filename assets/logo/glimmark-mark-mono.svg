@@ -1,19 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Glimmark">
   <title>Glimmark</title>
-      <g transform="translate(-16 0)">      <mask id="gm-page" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
-        <rect width="512" height="512" fill="#fff"/>
-        <g transform="rotate(-4 256 330)"><path d="M92 388l40-96h300l-40 96z" fill="#000" stroke="#000" stroke-width="52" stroke-linejoin="round"/><rect x="0" y="380" width="512" height="200" fill="#000"/></g>
-      </mask>
-      <mask id="gm-swipe" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
-        <rect width="512" height="512" fill="#fff"/>
-        <path d="M170 340h156" stroke="#000" stroke-width="22" stroke-linecap="round" transform="rotate(-4 256 330)"/>
-      </mask>
-      <g mask="url(#gm-page)">
-        <path d="M140 100h156l76 76v224a8 8 0 0 1-8 8H140a8 8 0 0 1-8-8V108a8 8 0 0 1 8-8z" fill="none" stroke="#1C1917" stroke-width="24" stroke-linejoin="round"/>
-        <path d="M296 100v68a8 8 0 0 0 8 8h68z" fill="#1C1917"/>
-        <path d="M170 212h96M170 256h64" stroke="#1C1917" stroke-width="22" stroke-linecap="round" fill="none"/>
-      </g>
-      <g mask="url(#gm-swipe)"><g transform="rotate(-4 256 330)"><path d="M92 388l40-96h300l-40 96z" fill="#1C1917" stroke="#1C1917" stroke-width="20" stroke-linejoin="round"/></g></g>
-      <path d="M424 200q0 38 38 38q-38 0-38 38q0-38-38-38q38 0 38-38z" fill="#1C1917"/>
-      </g>
+  <mask id="gm-page" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><g transform="rotate(-4 256 334)"><path d="M104 380l34-92h272l-34 92z" fill="#000" stroke="#000" stroke-width="52" stroke-linejoin="round"/></g></mask><mask id="gm-swipe" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><g transform="rotate(-4 256 334)"><path d="M178 334h130" stroke="#000" stroke-width="22" stroke-linecap="round"/></g></mask><path d="M160 84H280L376 180V404a24 24 0 0 1-24 24H160a24 24 0 0 1-24-24V108a24 24 0 0 1 24-24z" fill="#1C1917" mask="url(#gm-page)"/><g mask="url(#gm-swipe)"><g transform="rotate(-4 256 334)"><path d="M104 380l34-92h272l-34 92z" fill="#1C1917" stroke="#1C1917" stroke-width="20" stroke-linejoin="round"/></g></g><path d="M354 62q0 48 48 48q-48 0 -48 48q0 -48 -48 -48q48 0 48 -48z" fill="#1C1917"/>
 </svg>

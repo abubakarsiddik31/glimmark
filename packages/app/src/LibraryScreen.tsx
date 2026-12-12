@@ -86,7 +86,7 @@ export function LibraryScreen({
       <div className="gm-library-inner">
         <header className="gm-lib-head">
           <span className="gm-wordmark">
-            <BrandMark size={28} />
+            <BrandMark size={32} />
             Glimmark
           </span>
           <span className="gm-spacer" />
@@ -110,7 +110,7 @@ export function LibraryScreen({
 
         {entries.length === 0 ? (
           <div className="gm-empty">
-            <BrandMark size={72} />
+            <BrandMark size={88} />
             <h1>Start your library</h1>
             <p>
               Add a PDF from this device, or drop one anywhere on this page. Select text to

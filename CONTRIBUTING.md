@@ -25,7 +25,8 @@ pnpm build      # CI also builds the web app
 ```
 
 CI runs the same steps. New behavior with real logic (especially in `packages/core`) needs a test. If you
-change anything in `assets/logo/`, run `pnpm icons` and commit the regenerated files.
+change the logo, edit `scripts/gen-logo.mjs` (it writes the SVGs in `assets/logo/`), then run
+`node scripts/gen-logo.mjs && pnpm icons` and commit the regenerated files.
 
 ## Commit messages
 

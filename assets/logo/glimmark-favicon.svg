@@ -1,13 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Glimmark">
   <title>Glimmark</title>
-  <!-- simplified for 16-32 px: no text lines, heavier swipe -->
-  <rect width="512" height="512" rx="112" fill="#292524"/>
-  <g transform="translate(-16 0)">
-    <path d="M140 88h160l84 84v236a16 16 0 0 1-16 16H140a16 16 0 0 1-16-16V104a16 16 0 0 1 16-16z" fill="#FBF9F4"/>
-    <path d="M300 88l84 84h-68a16 16 0 0 1-16-16z" fill="#E4DED2"/>
-    <g transform="rotate(-4 256 330)">
-      <path d="M92 396l40-112h300l-40 112z" fill="#FBDA83" stroke="#FBDA83" stroke-width="20" stroke-linejoin="round"/>
-    </g>
-    <path d="M424 226q0 38 38 38q-38 0-38 38q0-38-38-38q38 0 38-38z" fill="#F59E0B"/>
-  </g>
+  <!-- simplified for 16-32 px: no text lines, heavier swipe, larger glimmer -->
+  <rect width="512" height="512" rx="112" fill="#292524"/><path d="M160 84H280L376 180V404a24 24 0 0 1-24 24H160a24 24 0 0 1-24-24V108a24 24 0 0 1 24-24z" fill="#FBF9F4"/><g transform="rotate(-4 256 334)"><path d="M96 384l34-100h292l-34 100z" fill="#FBDA83" stroke="#FBDA83" stroke-width="28" stroke-linejoin="round"/></g><path d="M350 52q0 62 62 62q-62 0 -62 62q0 -62 -62 -62q62 0 62 -62z" fill="#F59E0B"/>
 </svg>

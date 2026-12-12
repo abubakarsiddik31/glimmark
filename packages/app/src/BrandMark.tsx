@@ -1,4 +1,4 @@
-/** The Glimmark app mark (also in assets/logo/glimmark-mark.svg): a page, a marker swipe, a glimmer. */
+/** The Glimmark app mark (also in assets/logo/glimmark-mark.svg): a page with a glimmer for a corner, crossed by a marker swipe. */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <svg
@@ -10,39 +10,38 @@ export function BrandMark({ size = 28 }: { size?: number }) {
       focusable="false"
     >
       <rect className="gm-brandmark-tile" width="512" height="512" rx="112" fill="#292524" />
-      <g transform="translate(-16 0)">
+      <path
+        d="M160 84H280L376 180V404a24 24 0 0 1-24 24H160a24 24 0 0 1-24-24V108a24 24 0 0 1 24-24z"
+        fill="#FBF9F4"
+      />
+      {size >= 40 && (
         <path
-          d="M140 88h160l84 84v236a16 16 0 0 1-16 16H140a16 16 0 0 1-16-16V104a16 16 0 0 1 16-16z"
-          fill="#FBF9F4"
+          d="M176 192h120M176 236h76"
+          stroke="#CFC8BB"
+          strokeWidth="22"
+          strokeLinecap="round"
+          fill="none"
         />
-        <path d="M300 88l84 84h-68a16 16 0 0 1-16-16z" fill="#E4DED2" />
+      )}
+      <g transform="rotate(-4 256 334)">
+        <path
+          d="M104 380l34-92h272l-34 92z"
+          fill="#FBDA83"
+          stroke="#FBDA83"
+          strokeWidth={size >= 40 ? 20 : 28}
+          strokeLinejoin="round"
+        />
         {size >= 40 && (
           <path
-            d="M170 196h112M170 240h76"
-            stroke="#CFC8BB"
-            strokeWidth="22"
-            strokeLinecap="round"
-            fill="none"
-          />
-        )}
-        <g transform="rotate(-4 256 330)">
-          <path
-            d="M92 388l40-96h300l-40 96z"
-            fill="#FBDA83"
-            stroke="#FBDA83"
-            strokeWidth="20"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M170 340h156"
+            d="M178 334h130"
             stroke="#292524"
             strokeWidth="22"
             strokeLinecap="round"
             fill="none"
           />
-        </g>
-        <path d="M424 226q0 38 38 38q-38 0-38 38q0-38-38-38q38 0 38-38z" fill="#F59E0B" />
+        )}
       </g>
+      <path d="M354 62q0 48 48 48q-48 0-48 48q0-48-48-48q48 0 48-48z" fill="#F59E0B" />
     </svg>
   );
 }
