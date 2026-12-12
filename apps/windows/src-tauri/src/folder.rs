@@ -1,0 +1,319 @@
+//! The sync folder: one folder the reader chose, remembered across restarts, reached only through
+//! the commands below.
+//!
+//! The web side never sees the path as something it can read from. It can ask for a file by bare
+//! name (`folder_read`, `folder_write`) and nothing else, so even a compromised page could only
+//! touch Glimmark's own `*.glimmark.json` files in that one folder.
+
+use crate::error::CmdError;
+use crate::fsio;
+use crate::names::{is_sync_candidate, validate_file_name, validate_write_name};
+use crate::watch::{self, RecentWrites};
+use notify::RecommendedWatcher;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+use tauri::async_runtime::spawn_blocking;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+const SETTINGS_FILE: &str = "settings.json";
+
+/// Largest file the web side may write.
+const MAX_WRITE_BYTES: usize = 16 * 1024 * 1024;
+
+#[derive(Default)]
+pub struct SyncFolder {
+    root: Mutex<Option<PathBuf>>,
+    watcher: Mutex<Option<RecommendedWatcher>>,
+    recent: Arc<Mutex<RecentWrites>>,
+}
+
+impl SyncFolder {
+    fn root(&self) -> Result<PathBuf, CmdError> {
+        self.root.lock().ok().and_then(|r| r.clone()).ok_or_else(CmdError::no_folder)
+    }
+}
+
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct Settings {
+    sync_folder: Option<String>,
+}
+
+#[derive(Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderInfo {
+    pub path: String,
+    /// What to show: the last part of the path, or the drive for a drive root.
+    pub name: String,
+    /// False when the folder is gone (a drive that is not mounted, a deleted folder).
+    pub available: bool,
+}
+
+fn display_name(path: &Path) -> String {
+    match path.file_name().and_then(|n| n.to_str()) {
+        Some(name) => name.to_owned(),
+        None => path.to_string_lossy().trim_end_matches(['\\', '/']).to_owned(),
+    }
+}
+
+fn info(path: &Path) -> FolderInfo {
+    FolderInfo {
+        path: path.to_string_lossy().into_owned(),
+        name: display_name(path),
+        available: path.is_dir(),
+    }
+}
+
+// --- Settings -------------------------------------------------------------------------------
+
+fn read_settings(file: &Path) -> Settings {
+    std::fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn write_settings(file: &Path, settings: &Settings) -> std::io::Result<()> {
+    let (Some(dir), Some(name)) = (file.parent(), file.file_name().and_then(|n| n.to_str())) else {
+        return Err(std::io::Error::other("invalid settings path"));
+    };
+    std::fs::create_dir_all(dir)?;
+    let json = serde_json::to_vec_pretty(settings).map_err(std::io::Error::other)?;
+    fsio::write_atomic(dir, name, &json)
+}
+
+fn settings_file(app: &AppHandle) -> Result<PathBuf, CmdError> {
+    Ok(app.path().app_config_dir()?.join(SETTINGS_FILE))
+}
+
+// --- Finding Google Drive -------------------------------------------------------------------
+
+/// Where Google Drive for desktop puts your files, if it is installed: the `G:` drive (or another
+/// letter) that streams "My Drive", or the `Google Drive` folder in the user profile when it
+/// mirrors files. When a `Glimmark` folder already exists there, that one wins.
+pub fn detect_drive_folder(
+    home: Option<&Path>,
+    exists: &dyn Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    let letters = std::iter::once('G').chain(('D'..='Z').filter(|c| *c != 'G'));
+    let mut candidates: Vec<PathBuf> =
+        letters.map(|c| PathBuf::from(format!("{c}:\\My Drive"))).collect();
+    if let Some(home) = home {
+        candidates.push(home.join("Google Drive").join("My Drive"));
+        candidates.push(home.join("Google Drive"));
+        candidates.push(home.join("My Drive"));
+    }
+    let root = candidates.into_iter().find(|p| exists(p))?;
+    let ours = root.join("Glimmark");
+    Some(if exists(&ours) { ours } else { root })
+}
+
+fn default_dialog_folder(current: Option<PathBuf>) -> Option<PathBuf> {
+    if let Some(parent) = current.as_deref().and_then(Path::parent) {
+        if parent.is_dir() {
+            return Some(parent.to_owned());
+        }
+    }
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    detect_drive_folder(home.as_deref(), &|p| p.is_dir())
+}
+
+// --- Choosing and remembering the folder ----------------------------------------------------
+
+/// Fail early, with a clear error, when the chosen folder cannot be written to.
+fn check_writable(dir: &Path) -> std::io::Result<()> {
+    let probe = format!(".glimmark-probe-{}.tmp", std::process::id());
+    let path = dir.join(&probe);
+    std::fs::write(&path, b"")?;
+    std::fs::remove_file(path)
+}
+
+fn apply_root(app: &AppHandle, state: &SyncFolder, root: Option<PathBuf>) {
+    let watcher = root
+        .as_deref()
+        .and_then(|dir| watch::start(app.clone(), dir, state.recent.clone()).ok());
+    if let Ok(mut slot) = state.watcher.lock() {
+        // Dropping the old watcher stops it.
+        *slot = watcher;
+    }
+    if let Ok(mut slot) = state.root.lock() {
+        *slot = root;
+    }
+}
+
+/// Called once at startup: pick up the folder chosen last time.
+pub fn restore(app: &AppHandle) {
+    let Ok(file) = settings_file(app) else { return };
+    let Some(path) = read_settings(&file).sync_folder else { return };
+    apply_root(app, &app.state::<SyncFolder>(), Some(PathBuf::from(path)));
+}
+
+fn persist(app: &AppHandle, root: Option<&Path>) -> Result<(), CmdError> {
+    let settings = Settings { sync_folder: root.map(|p| p.to_string_lossy().into_owned()) };
+    write_settings(&settings_file(app)?, &settings)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn folder_current(state: State<'_, SyncFolder>) -> Result<Option<FolderInfo>, CmdError> {
+    Ok(state.root.lock().ok().and_then(|r| r.clone()).map(|p| info(&p)))
+}
+
+/// Ask the reader for a folder with the native dialog. `None` when they cancel.
+#[tauri::command]
+pub async fn folder_pick(
+    app: AppHandle,
+    state: State<'_, SyncFolder>,
+) -> Result<Option<FolderInfo>, CmdError> {
+    let start = default_dialog_folder(state.root.lock().ok().and_then(|r| r.clone()));
+    let dialog_app = app.clone();
+    let picked = spawn_blocking(move || {
+        let mut dialog = dialog_app.dialog().file().set_title("Choose your sync folder");
+        if let Some(dir) = start {
+            dialog = dialog.set_directory(dir);
+        }
+        dialog.blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| CmdError::new("io", e.to_string()))?;
+
+    let Some(picked) = picked else { return Ok(None) };
+    let path = picked.into_path().map_err(|e| CmdError::new("io", e.to_string()))?;
+
+    let probe = path.clone();
+    spawn_blocking(move || check_writable(&probe))
+        .await
+        .map_err(|e| CmdError::new("io", e.to_string()))??;
+
+    persist(&app, Some(&path))?;
+    apply_root(&app, &state, Some(path.clone()));
+    Ok(Some(info(&path)))
+}
+
+#[tauri::command]
+pub async fn folder_forget(app: AppHandle, state: State<'_, SyncFolder>) -> Result<(), CmdError> {
+    persist(&app, None)?;
+    apply_root(&app, &state, None);
+    Ok(())
+}
+
+// --- Reading and writing files by name ------------------------------------------------------
+
+#[tauri::command]
+pub async fn folder_list(state: State<'_, SyncFolder>) -> Result<Vec<String>, CmdError> {
+    let root = state.root()?;
+    spawn_blocking(move || fsio::list_files(&root, is_sync_candidate))
+        .await
+        .map_err(|e| CmdError::new("io", e.to_string()))?
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn folder_read(
+    state: State<'_, SyncFolder>,
+    name: String,
+) -> Result<Option<String>, CmdError> {
+    validate_file_name(&name)?;
+    if !is_sync_candidate(&name) {
+        return Err(crate::names::NameError::NotSyncFile.into());
+    }
+    let root = state.root()?;
+    spawn_blocking(move || fsio::read_text(&root, &name))
+        .await
+        .map_err(|e| CmdError::new("io", e.to_string()))?
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn folder_write(
+    state: State<'_, SyncFolder>,
+    name: String,
+    content: String,
+) -> Result<(), CmdError> {
+    validate_write_name(&name)?;
+    if content.len() > MAX_WRITE_BYTES {
+        return Err(CmdError::new("io", "the file is too large"));
+    }
+    let root = state.root()?;
+    if let Ok(mut recent) = state.recent.lock() {
+        recent.note(&name, Instant::now());
+    }
+    spawn_blocking(move || fsio::write_atomic(&root, &name, content.as_bytes()))
+        .await
+        .map_err(|e| CmdError::new("io", e.to_string()))?
+        .map_err(Into::into)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    fn exists_in(paths: &[&str]) -> impl Fn(&Path) -> bool {
+        let set: HashSet<PathBuf> = paths.iter().map(PathBuf::from).collect();
+        move |p| set.contains(p)
+    }
+
+    #[test]
+    fn finds_the_streaming_drive() {
+        let found = detect_drive_folder(None, &exists_in(&["G:\\My Drive"]));
+        assert_eq!(found, Some(PathBuf::from("G:\\My Drive")));
+    }
+
+    #[test]
+    fn finds_the_drive_under_another_letter() {
+        let found = detect_drive_folder(None, &exists_in(&["H:\\My Drive"]));
+        assert_eq!(found, Some(PathBuf::from("H:\\My Drive")));
+    }
+
+    #[test]
+    fn prefers_an_existing_glimmark_folder() {
+        let found =
+            detect_drive_folder(None, &exists_in(&["G:\\My Drive", "G:\\My Drive\\Glimmark"]));
+        assert_eq!(found, Some(PathBuf::from("G:\\My Drive\\Glimmark")));
+    }
+
+    #[test]
+    fn falls_back_to_the_mirrored_folder_in_the_profile() {
+        let home = PathBuf::from("C:\\Users\\sam");
+        let found = detect_drive_folder(Some(&home), &exists_in(&["C:\\Users\\sam\\Google Drive"]));
+        assert_eq!(found, Some(PathBuf::from("C:\\Users\\sam\\Google Drive")));
+    }
+
+    #[test]
+    fn finds_nothing_without_google_drive() {
+        assert_eq!(detect_drive_folder(Some(Path::new("C:\\Users\\sam")), &|_| false), None);
+    }
+
+    #[test]
+    fn names_a_folder_and_a_drive_root() {
+        assert_eq!(display_name(Path::new("G:\\My Drive\\Glimmark")), "Glimmark");
+        assert_eq!(display_name(Path::new("G:\\")), "G:");
+    }
+
+    #[test]
+    fn settings_round_trip_and_tolerate_garbage() {
+        let dir = std::env::temp_dir().join(format!("glimmark-settings-{}", std::process::id()));
+        let file = dir.join("settings.json");
+        assert_eq!(read_settings(&file), Settings::default());
+
+        let saved = Settings { sync_folder: Some("G:\\My Drive\\Glimmark".into()) };
+        write_settings(&file, &saved).unwrap();
+        assert_eq!(read_settings(&file), saved);
+        assert!(std::fs::read_to_string(&file).unwrap().contains("syncFolder"));
+
+        std::fs::write(&file, "not json").unwrap();
+        assert_eq!(read_settings(&file), Settings::default());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_missing_folder_is_reported_as_unavailable() {
+        let gone = std::env::temp_dir().join("glimmark-definitely-not-here");
+        assert!(!info(&gone).available);
+        assert!(info(&std::env::temp_dir()).available);
+    }
+}
