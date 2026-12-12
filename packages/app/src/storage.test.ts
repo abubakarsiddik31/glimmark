@@ -72,16 +72,18 @@ describe("library extras", () => {
     color: "yellow",
   });
 
-  it("counts live marks per document and skips deleted ones", async () => {
+  it("counts live highlights per document, skipping deleted ones and drawings", async () => {
     const storage = await openStorage();
     let doc = emptyDoc("counted");
     doc = addAnnotation(doc, mark("a"), "d", 1);
     doc = addAnnotation(doc, mark("b"), "d", 2);
     doc = removeAnnotation(doc, "b", "d", 3);
+    doc = addAnnotation(doc, { ...mark("c"), kind: "ink" }, "d", 4);
+    doc = addAnnotation(doc, { ...mark("u"), kind: "underline" }, "d", 5);
     await storage.putDoc(doc);
     await storage.putDoc(emptyDoc("blank"));
-    const counts = await storage.countMarks();
-    expect(counts.get("counted")).toBe(1);
+    const counts = await storage.countHighlights();
+    expect(counts.get("counted")).toBe(2);
     expect(counts.get("blank")).toBe(0);
   });
 

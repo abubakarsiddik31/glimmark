@@ -51,8 +51,8 @@ export interface Storage {
   putPdf(id: string, data: Uint8Array): Promise<void>;
   getDoc(fingerprint: string): Promise<GlimmarkDoc | undefined>;
   listDocs(): Promise<string[]>;
-  /** How many marks (highlights, notes, drawings) each document has, by fingerprint. */
-  countMarks(): Promise<Map<string, number>>;
+  /** How many highlights (including underlines and strikethroughs) each document has. */
+  countHighlights(): Promise<Map<string, number>>;
   getThumb(id: string): Promise<Blob | undefined>;
   putThumb(id: string, image: Blob): Promise<void>;
   putDoc(doc: GlimmarkDoc): Promise<void>;
@@ -106,11 +106,14 @@ class IdbStorage implements Storage {
   async listDocs() {
     return (await this.db.getAllKeys("docs")) as string[];
   }
-  async countMarks() {
+  async countHighlights() {
     const counts = new Map<string, number>();
     let cursor = await this.db.transaction("docs").store.openCursor();
     while (cursor) {
-      const live = Object.values(cursor.value.annotations).filter((a) => !a.deleted).length;
+      const live = Object.values(cursor.value.annotations).filter(
+        (a) =>
+          !a.deleted && (a.kind === "highlight" || a.kind === "underline" || a.kind === "strike"),
+      ).length;
       counts.set(cursor.key, live);
       cursor = await cursor.continue();
     }
@@ -151,6 +154,16 @@ export function openStorage(): Promise<Storage> {
       if (oldVersion < 2) db.createObjectStore("ocr");
       if (oldVersion < 3) db.createObjectStore("thumbs");
     },
-  }).then((db) => new IdbStorage(db));
+    // Another tab running a newer version needs this connection out of the way to upgrade.
+    blocking() {
+      location.reload();
+    },
+  })
+    .then((db) => new IdbStorage(db))
+    .catch((error: unknown) => {
+      // Forget the failure so "Try again" really tries again.
+      instance = undefined;
+      throw error;
+    });
   return instance;
 }
