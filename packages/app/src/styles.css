@@ -116,6 +116,18 @@ button:hover:not(:disabled) {
   border-color: var(--ink-subtle);
 }
 
+button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 12%, var(--surface));
+}
+
+button.gm-primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 82%, var(--paper));
+}
+
+button.gm-ghost:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+
 button:disabled {
   opacity: 0.45;
   cursor: default;
