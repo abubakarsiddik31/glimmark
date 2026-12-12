@@ -1,12 +1,4 @@
-import {
-  PDFDocument,
-  PDFHexString,
-  PDFName,
-  PDFArray,
-  StandardFonts,
-  rgb,
-  type PDFPage,
-} from "pdf-lib";
+import type { PDFPage } from "pdf-lib";
 import type { Annotation, Rect } from "./types";
 import { unrotateRect, normalizeRotation } from "./view";
 
@@ -73,12 +65,18 @@ function toPdfPoint(p: { x: number; y: number }, s: PageSpace) {
  *
  * Highlights, underlines, strike-throughs and drawings become standard PDF annotations, so other
  * apps can show and edit them. Text boxes are drawn onto the page. The original bytes are never changed.
+ * Throws for password-protected files, which cannot be rewritten without their password.
  */
 export async function exportAnnotatedPdf(
   original: Uint8Array,
   annotations: Annotation[],
 ): Promise<Uint8Array> {
-  const pdf = await PDFDocument.load(original, { ignoreEncryption: true });
+  // Loaded on first use: it is large, and only saving or printing needs it.
+  const { PDFDocument, PDFHexString, PDFName, PDFArray, StandardFonts, rgb } =
+    await import("pdf-lib");
+  // Protected files are refused (the error names the encryption) rather than written back half
+  // readable.
+  const pdf = await PDFDocument.load(original);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const pages = pdf.getPages();
   const { context } = pdf;
