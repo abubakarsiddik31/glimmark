@@ -1,0 +1,171 @@
+// @vitest-environment node
+/// <reference types="node" />
+import {
+  addAnnotation,
+  emptyDoc,
+  removeAnnotation,
+  setReadingPosition,
+  type CatalogEntry,
+  type FolderAdapter,
+  type GlimmarkDoc,
+  type LocalStore,
+} from "@glimmark/core";
+import { mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SyncManager } from "./SyncManager";
+
+/** A real folder on disk, like the one Google Drive for desktop keeps in sync. */
+class DiskFolder implements FolderAdapter {
+  constructor(readonly dir: string) {}
+  list = () => readdir(this.dir);
+  async read(name: string) {
+    try {
+      return await readFile(join(this.dir, name), "utf8");
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw e;
+    }
+  }
+  async write(name: string, content: string) {
+    await writeFile(join(this.dir, name), content, "utf8");
+  }
+}
+
+class MemLocal implements LocalStore {
+  docs = new Map<string, GlimmarkDoc>();
+  async get(fp: string) {
+    return this.docs.get(fp);
+  }
+  async put(doc: GlimmarkDoc) {
+    this.docs.set(doc.fingerprint, structuredClone(doc));
+  }
+  async list() {
+    return [...this.docs.keys()];
+  }
+}
+
+function device(folder: FolderAdapter, id: string, library: CatalogEntry[] = []) {
+  const local = new MemLocal();
+  const manager = new SyncManager(local, id, Date.now, async () => library);
+  manager.setFolder(folder);
+  return { local, manager, id };
+}
+
+const mark = (id: string, who: string, at: number, fp = "fp1") =>
+  addAnnotation(emptyDoc(fp), { id, page: 2, rects: [], quote: id, color: "yellow" }, who, at);
+
+let dir: string;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "glimmark-two-"));
+});
+afterEach(() => rm(dir, { recursive: true, force: true }));
+
+describe("two devices through one real folder", () => {
+  it("shows a highlight made on the PC on the phone, and keeps both devices' edits", async () => {
+    const folder = new DiskFolder(dir);
+    const pc = device(folder, "pc");
+    const phone = device(folder, "phone");
+
+    await pc.local.put(mark("a", "pc", 1000));
+    await pc.manager.syncAll();
+
+    await phone.local.put(emptyDoc("fp1")); // the phone has the same PDF, no highlights yet
+    await phone.manager.syncAll();
+    expect(Object.keys(phone.local.docs.get("fp1")!.annotations)).toEqual(["a"]);
+
+    // Offline on both, each adds one; then both sync (in either order).
+    await phone.local.put(
+      addAnnotation(
+        phone.local.docs.get("fp1")!,
+        { id: "b", page: 3, rects: [], quote: "b", color: "pink" },
+        "phone",
+        2000,
+      ),
+    );
+    await pc.local.put(
+      addAnnotation(
+        pc.local.docs.get("fp1")!,
+        { id: "c", page: 4, rects: [], quote: "c", color: "blue" },
+        "pc",
+        2100,
+      ),
+    );
+    await phone.manager.syncAll();
+    await pc.manager.syncAll();
+    await phone.manager.syncAll();
+
+    const ids = (d: MemLocal) => Object.keys(d.docs.get("fp1")!.annotations).sort();
+    expect(ids(pc.local)).toEqual(["a", "b", "c"]);
+    expect(ids(phone.local)).toEqual(["a", "b", "c"]);
+    // One file per device, never a shared one.
+    expect((await readdir(dir)).filter((n: string) => n.startsWith("fp1.")).sort()).toEqual([
+      "fp1.pc.glimmark.json",
+      "fp1.phone.glimmark.json",
+    ]);
+  });
+
+  it("carries a delete across devices", async () => {
+    const folder = new DiskFolder(dir);
+    const pc = device(folder, "pc");
+    const phone = device(folder, "phone");
+    await pc.local.put(mark("a", "pc", 1000));
+    await pc.manager.syncAll();
+    await phone.local.put(emptyDoc("fp1"));
+    await phone.manager.syncAll();
+
+    await phone.local.put(removeAnnotation(phone.local.docs.get("fp1")!, "a", "phone", 3000));
+    await phone.manager.syncAll();
+    await pc.manager.syncAll();
+    expect(pc.local.docs.get("fp1")!.annotations.a?.deleted).toBe(true);
+  });
+
+  it("carries the reading position", async () => {
+    const folder = new DiskFolder(dir);
+    const pc = device(folder, "pc");
+    const phone = device(folder, "phone");
+    await pc.local.put(setReadingPosition(emptyDoc("fp1"), { page: 42, offset: 0.3 }, "pc", 5000));
+    await pc.manager.syncAll();
+    await phone.local.put(emptyDoc("fp1"));
+    await phone.manager.syncAll();
+    expect(phone.local.docs.get("fp1")!.readingPosition?.page).toBe(42);
+  });
+
+  it("survives a half-synced file and a sync service's renamed conflict copy", async () => {
+    const folder = new DiskFolder(dir);
+    const pc = device(folder, "pc");
+    await pc.local.put(mark("a", "pc", 1000));
+    await pc.manager.syncAll();
+
+    // Drive is still downloading another device's file...
+    await writeFile(join(dir, "fp1.tablet.glimmark.json"), '{"version":1,"fingerp', "utf8");
+    // ...and made a "(1)" copy of ours.
+    await rename(join(dir, "fp1.pc.glimmark.json"), join(dir, "fp1.pc.glimmark (1).json"));
+
+    const phone = device(folder, "phone");
+    await phone.local.put(emptyDoc("fp1"));
+    await phone.manager.syncAll();
+    expect(Object.keys(phone.local.docs.get("fp1")!.annotations)).toEqual(["a"]);
+    expect(phone.manager.getStatus().kind).toBe("idle");
+  });
+
+  it("lists on the phone the PDFs only the PC has", async () => {
+    const folder = new DiskFolder(dir);
+    const pc = device(folder, "pc", [
+      { fingerprint: "fpA", name: "Contract.pdf", numPages: 12, page: 5, openedAt: 10 },
+      { fingerprint: "fpB", name: "Novel.pdf", numPages: 300, page: 1, openedAt: 20 },
+    ]);
+    await pc.local.put(emptyDoc("fpA"));
+    await pc.manager.syncAll();
+
+    const phone = device(folder, "phone");
+    await phone.local.put(emptyDoc("fpA"));
+    await phone.manager.syncAll();
+    expect([...phone.manager.getShelf().keys()].sort()).toEqual(["fpA", "fpB"]);
+    expect(phone.manager.getShelf().get("fpB")?.name).toBe("Novel.pdf");
+    // The PC does not list its own PDFs back to itself.
+    await pc.manager.syncAll();
+    expect(pc.manager.getShelf().size).toBe(0);
+  });
+});

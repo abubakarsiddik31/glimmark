@@ -14,9 +14,11 @@ import type { PickedPdf, PlatformAdapter, SyncFolder } from "./platform";
 import { ReaderSkeleton } from "./ReaderSkeleton";
 import { ReaderCrashed } from "./ReaderCrashed";
 import { RenameDialog } from "./RenameDialog";
+import type { CatalogEntry } from "@glimmark/core";
 import { openStorage, type LibraryEntry, type Storage } from "./storage";
+import { usePref } from "./usePref";
 import { SyncManager } from "./sync/SyncManager";
-import { useSyncStatus } from "./sync/useSyncStatus";
+import { useShelf, useSyncStatus } from "./sync/useSyncStatus";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { ToastView, useToast } from "./ui/Toast";
 import { useFileDrop, type DroppedFiles } from "./useFileDrop";
@@ -102,6 +104,15 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
             list: () => storage.listDocs(),
           },
           deviceId,
+          Date.now,
+          async () =>
+            (await storage.listLibrary()).map((e) => ({
+              fingerprint: e.id,
+              name: e.name,
+              numPages: e.numPages,
+              page: e.page,
+              openedAt: e.openedAt,
+            })),
         );
         setSession({ storage, deviceId, manager });
         setEntries(list);
@@ -159,6 +170,33 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
       window.removeEventListener("online", trigger);
     };
   }, [manager, syncing, folder]);
+
+  // A position another device just saved moves the library card, unless that PDF is open.
+  useEffect(() => {
+    if (!manager || !session) return;
+    return manager.onDocUpdated((doc) => {
+      const there = doc.readingPosition;
+      if (!there || there.deviceId === session.deviceId) return;
+      if (readingRef.current?.entry.id === doc.fingerprint) return;
+      const entry = entriesRef.current.find((e) => e.id === doc.fingerprint);
+      if (!entry || (entry.page === there.page && entry.offset === there.offset)) return;
+      const moved = { ...entry, page: there.page, offset: there.offset };
+      void session.storage.putEntry(moved).catch(() => undefined);
+      setEntries((all) => all.map((e) => (e.id === moved.id ? moved : e)));
+    });
+  }, [manager, session]);
+
+  // Documents other devices have that this one doesn't, unless the reader waved them away.
+  const shelf = useShelf(manager ?? NO_MANAGER);
+  const [dismissed, setDismissed] = usePref<string[]>("dismissedElsewhere", []);
+  const elsewhere = useMemo(
+    () =>
+      [...shelf.values()]
+        .filter((e) => !entries.some((l) => l.id === e.fingerprint))
+        .filter((e) => !dismissed.includes(e.fingerprint))
+        .sort((a, b) => b.openedAt - a.openedAt),
+    [shelf, entries, dismissed],
+  );
 
   // --- Library facts: highlight counts and covers --------------------------------------------
   const lastSynced = status.kind === "idle" ? status.lastSynced : undefined;
@@ -266,7 +304,22 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           pdf = await loadWithPassword(data, loadPdf, askPassword(entry.name));
           if (!pdf) return; // the reader cancelled the password prompt
         }
-        const opened = { ...entry, openedAt: Date.now() };
+        // A position saved on another device wins over the one remembered here.
+        const doc = await session.storage.getDoc(entry.id).catch(() => undefined);
+        const there = doc?.readingPosition;
+        const resume =
+          there && there.deviceId !== session.deviceId && there.page !== entry.page
+            ? there
+            : undefined;
+        const opened = {
+          ...entry,
+          openedAt: Date.now(),
+          ...(there && there.deviceId !== session.deviceId
+            ? { page: there.page, offset: there.offset }
+            : {}),
+        };
+        if (resume)
+          notify.show(`Continuing on page ${resume.page}, where you stopped on another device.`);
         await session.storage.putEntry(opened).catch(() => undefined);
         setEntries((all) => all.map((e) => (e.id === opened.id ? opened : e)));
         setReading({ entry: opened, pdf });
@@ -400,6 +453,13 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
   useEffect(() => {
     addFilesRef.current = addFiles;
   });
+
+  function openElsewhere(entry: CatalogEntry) {
+    notify.show(
+      `Add “${entry.name}” on this device to open it. Your highlights and place are waiting.`,
+      { action: { label: "Add PDF", run: () => void add() } },
+    );
+  }
 
   async function add() {
     const picked = await platform.pickPdfs();
@@ -611,6 +671,9 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           canPickFolder={!!platform.pickSyncFolder}
           onAdd={() => void add()}
           onOpen={(e) => void openEntry(e)}
+          elsewhere={elsewhere}
+          onOpenElsewhere={openElsewhere}
+          onDismissElsewhere={(e) => setDismissed([...dismissed, e.fingerprint])}
           onRename={setRenaming}
           onRemove={removeEntry}
           onPickFolder={() => void pickFolder()}

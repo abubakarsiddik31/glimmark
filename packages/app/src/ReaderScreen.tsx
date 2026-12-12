@@ -33,6 +33,7 @@ import {
 } from "@glimmark/viewer";
 import { Keyboard, Minimize2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { clock } from "./clock";
 import { ContentsPanel, type SideTab } from "./ContentsPanel";
 import { isQuotaError, OUT_OF_SPACE } from "./errors";
 import { downloadText, exportFile, printPdf, saveAs } from "./exporting";
@@ -203,7 +204,7 @@ export function ReaderScreen({
     (p: number, offset: number) => {
       setPage(p);
       onPosition(p, offset);
-      update((d) => setReadingPosition(d, { page: p, offset }, deviceId, Date.now()));
+      update((d) => setReadingPosition(d, { page: p, offset }, deviceId, clock.tick()));
     },
     [onPosition, update, deviceId],
   );
@@ -310,7 +311,7 @@ export function ReaderScreen({
           d,
           { id, kind, page: info.page, rects: info.rects, quote: info.quote, color },
           deviceId,
-          Date.now(),
+          clock.tick(),
         ),
       );
       document.getSelection()?.removeAllRanges();
@@ -319,7 +320,7 @@ export function ReaderScreen({
       toast.show(kind === "highlight" ? "Highlight saved" : "Mark saved", {
         action: {
           label: "Undo",
-          run: () => update((d) => removeAnnotation(d, id, deviceId, Date.now())),
+          run: () => update((d) => removeAnnotation(d, id, deviceId, clock.tick())),
         },
       });
     },
@@ -328,12 +329,12 @@ export function ReaderScreen({
 
   const remove = useCallback(
     (id: string) => {
-      update((d) => removeAnnotation(d, id, deviceId, Date.now()));
+      update((d) => removeAnnotation(d, id, deviceId, clock.tick()));
       setActiveId(undefined);
       toast.show("Deleted", {
         action: {
           label: "Undo",
-          run: () => update((d) => restoreAnnotation(d, id, deviceId, Date.now())),
+          run: () => update((d) => restoreAnnotation(d, id, deviceId, clock.tick())),
         },
       });
     },
@@ -356,7 +357,7 @@ export function ReaderScreen({
             strokeWidth: pen.width,
           },
           deviceId,
-          Date.now(),
+          clock.tick(),
         ),
       );
     },
@@ -378,7 +379,7 @@ export function ReaderScreen({
             fontSize: textStyle.size,
           },
           deviceId,
-          Date.now(),
+          clock.tick(),
         ),
       );
       setEditingId(id);
@@ -389,14 +390,16 @@ export function ReaderScreen({
         (a) => a.page === p && hitTestAnnotation(a, at, 0.012, aspect),
       );
       if (hits.length === 0) return;
-      update((d) => hits.reduce((acc, a) => removeAnnotation(acc, a.id, deviceId, Date.now()), d));
+      update((d) =>
+        hits.reduce((acc, a) => removeAnnotation(acc, a.id, deviceId, clock.tick()), d),
+      );
     },
     onTextCommit(id, text, size) {
       setEditingId(undefined);
       const current = doc?.annotations[id];
       if (!current) return;
       if (!text.trim()) {
-        update((d) => removeAnnotation(d, id, deviceId, Date.now()));
+        update((d) => removeAnnotation(d, id, deviceId, clock.tick()));
         return;
       }
       const rect = current.rects[0];
@@ -406,7 +409,7 @@ export function ReaderScreen({
           id,
           { text, quote: text, rects: rect ? [{ ...rect, h: size.h }] : current.rects },
           deviceId,
-          Date.now(),
+          clock.tick(),
         ),
       );
     },
@@ -419,7 +422,7 @@ export function ReaderScreen({
           id,
           { rects: [{ ...rect, x: topLeft.x, y: topLeft.y }] },
           deviceId,
-          Date.now(),
+          clock.tick(),
         ),
       );
     },
@@ -801,11 +804,11 @@ export function ReaderScreen({
             onSelect={selectFromPanel}
             onNote={(id, note) =>
               update((d) =>
-                updateAnnotation(d, id, { note: note || undefined }, deviceId, Date.now()),
+                updateAnnotation(d, id, { note: note || undefined }, deviceId, clock.tick()),
               )
             }
             onColor={(id, color) =>
-              update((d) => updateAnnotation(d, id, { color }, deviceId, Date.now()))
+              update((d) => updateAnnotation(d, id, { color }, deviceId, clock.tick()))
             }
             onDelete={remove}
             onClose={() => setPanel(false)}

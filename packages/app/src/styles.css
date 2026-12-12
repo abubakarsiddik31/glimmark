@@ -1791,3 +1791,50 @@ button.gm-primary:active:not(:disabled) {
     animation: none;
   }
 }
+
+/* Documents that other devices have and this one doesn't. */
+.gm-elsewhere {
+  margin-top: 32px;
+}
+
+.gm-elsewhere h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.gm-elsewhere > p {
+  margin: 0 0 12px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+.gm-elsewhere ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gm-elsewhere li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.gm-elsewhere-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gm-elsewhere-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

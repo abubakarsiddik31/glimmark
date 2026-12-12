@@ -1,5 +1,6 @@
 import { docsEqual, emptyDoc, mergeDocs, type GlimmarkDoc } from "@glimmark/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { clock } from "./clock";
 import type { Storage } from "./storage";
 
 /**
@@ -35,6 +36,7 @@ export function useGlimmarkDoc(storage: Storage, fingerprint: string, title?: st
     void storage.getDoc(fingerprint).then((stored) => {
       if (!live) return;
       const loaded = stored ?? emptyDoc(fingerprint, title);
+      clock.observeDoc(loaded);
       latest.current = loaded;
       setDoc(loaded);
     });
@@ -69,6 +71,7 @@ export function useGlimmarkDoc(storage: Storage, fingerprint: string, title?: st
     (incoming: GlimmarkDoc) => {
       const current = latest.current;
       if (!current || incoming.fingerprint !== current.fingerprint) return;
+      clock.observeDoc(incoming);
       const merged = mergeDocs(current, incoming);
       if (docsEqual(merged, current)) return;
       latest.current = merged;

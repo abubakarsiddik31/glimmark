@@ -7,3 +7,5 @@ export * from "./highlights";
 export * from "./view";
 export * from "./geometry";
 export * from "./exportPdf";
+export * from "./clock";
+export * from "./catalog";

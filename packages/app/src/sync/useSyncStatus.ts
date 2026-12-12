@@ -1,8 +1,14 @@
 import { useSyncExternalStore } from "react";
+import type { CatalogEntry } from "@glimmark/core";
 import type { SyncManager, SyncStatus } from "./SyncManager";
 
 export function useSyncStatus(manager: SyncManager): SyncStatus {
   return useSyncExternalStore(manager.subscribe, manager.getStatus);
+}
+
+/** Every document any synced device has. */
+export function useShelf(manager: SyncManager): ReadonlyMap<string, CatalogEntry> {
+  return useSyncExternalStore(manager.subscribeShelf, manager.getShelf);
 }
 
 /** "just now", "2 min ago", "3 h ago". */

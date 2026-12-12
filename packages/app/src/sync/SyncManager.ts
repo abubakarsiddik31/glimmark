@@ -1,10 +1,13 @@
 import {
+  FolderCatalog,
   FolderRemoteStore,
   syncDocument,
+  type CatalogEntry,
   type FolderAdapter,
   type GlimmarkDoc,
   type LocalStore,
 } from "@glimmark/core";
+import { clock } from "../clock";
 
 export type SyncStatus =
   | { kind: "off" }
@@ -24,21 +27,28 @@ type Listener = () => void;
  */
 export class SyncManager {
   private remote?: FolderRemoteStore;
+  private catalog?: FolderCatalog;
+  private shelf: ReadonlyMap<string, CatalogEntry> = new Map();
   private status: SyncStatus = { kind: "off" };
   private lastSynced?: number;
   private queue: Promise<void> = Promise.resolve();
   private readonly statusListeners = new Set<Listener>();
+  private readonly shelfListeners = new Set<Listener>();
   private readonly docListeners = new Set<(doc: GlimmarkDoc) => void>();
 
   constructor(
     private readonly local: LocalStore,
     private readonly deviceId: string,
     private readonly now: () => number = Date.now,
+    /** This device's library, published to the folder so other devices can list it. */
+    private readonly library?: () => Promise<CatalogEntry[]>,
   ) {}
 
   /** `folder` undefined means sync is off, or waiting for the user to grant access again. */
   setFolder(folder: FolderAdapter | undefined, waitingForPermission = false): void {
     this.remote = folder ? new FolderRemoteStore(folder, this.deviceId) : undefined;
+    this.catalog = folder ? new FolderCatalog(folder, this.deviceId) : undefined;
+    if (!folder && this.shelf.size > 0) this.setShelf(new Map());
     this.lastSynced = undefined;
     this.setStatus(
       folder ? { kind: "idle" } : { kind: waitingForPermission ? "needs-permission" : "off" },
@@ -56,6 +66,14 @@ export class SyncManager {
     this.docListeners.add(listener);
     return () => this.docListeners.delete(listener);
   }
+
+  /** Every document any device has, this one's included. Empty until the first sync. */
+  getShelf = (): ReadonlyMap<string, CatalogEntry> => this.shelf;
+
+  subscribeShelf = (listener: Listener): (() => void) => {
+    this.shelfListeners.add(listener);
+    return () => this.shelfListeners.delete(listener);
+  };
 
   syncDoc(fingerprint: string): Promise<void> {
     return this.run([fingerprint]);
@@ -81,7 +99,22 @@ export class SyncManager {
     for (const fingerprint of fingerprints) {
       try {
         const { doc, result } = await syncDocument(fingerprint, this.local, remote);
+        clock.observeDoc(doc);
         if (result === "pulled" || result === "merged") this.docListeners.forEach((l) => l(doc));
+      } catch (error) {
+        failures++;
+        failed ??= error;
+      }
+    }
+
+    // Publish this device's library and read everyone else's. A failure here is a sync failure
+    // too (the folder is unreachable), but never blocks the highlight sync above.
+    const catalog = this.catalog;
+    if (catalog && this.library) {
+      try {
+        await catalog.write(await this.library());
+        const all = await catalog.read();
+        if (this.catalog === catalog) this.setShelf(all);
       } catch (error) {
         failures++;
         failed ??= error;
@@ -106,6 +139,11 @@ export class SyncManager {
         lastSynced: this.lastSynced,
       });
     }
+  }
+
+  private setShelf(shelf: ReadonlyMap<string, CatalogEntry>): void {
+    this.shelf = shelf;
+    this.shelfListeners.forEach((l) => l());
   }
 
   private setStatus(status: SyncStatus): void {

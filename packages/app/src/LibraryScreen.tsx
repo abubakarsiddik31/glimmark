@@ -1,3 +1,4 @@
+import type { CatalogEntry } from "@glimmark/core";
 import {
   EllipsisVertical,
   FolderSync,
@@ -48,6 +49,10 @@ interface Props {
   folderName?: string;
   status: SyncStatus;
   canPickFolder: boolean;
+  /** Documents other devices have that this one doesn't. */
+  elsewhere: CatalogEntry[];
+  onOpenElsewhere(entry: CatalogEntry): void;
+  onDismissElsewhere(entry: CatalogEntry): void;
   onAdd(): void;
   onOpen(entry: LibraryEntry): void;
   onRename(entry: LibraryEntry): void;
@@ -66,6 +71,9 @@ export function LibraryScreen({
   folderName,
   status,
   canPickFolder,
+  elsewhere,
+  onOpenElsewhere,
+  onDismissElsewhere,
   onAdd,
   onOpen,
   onRename,
@@ -217,6 +225,38 @@ export function LibraryScreen({
             )}
           </section>
         )}
+
+        {elsewhere.length > 0 && (
+          <section className="gm-elsewhere" aria-label="On your other devices">
+            <h2>On your other devices</h2>
+            <p>
+              These are in your sync folder but not on this device. Add the PDF here and your
+              highlights and place are already waiting.
+            </p>
+            <ul>
+              {elsewhere.map((e) => (
+                <li key={e.fingerprint}>
+                  <span className="gm-elsewhere-text">
+                    <span className="gm-elsewhere-name" title={e.name}>
+                      {e.name}
+                    </span>
+                    <span className="gm-card-meta">
+                      Page {e.page} of {e.numPages}
+                    </span>
+                  </span>
+                  <button onClick={() => onOpenElsewhere(e)}>Add PDF</button>
+                  <button
+                    className="gm-ghost"
+                    onClick={() => onDismissElsewhere(e)}
+                    aria-label={`Hide ${e.name}`}
+                  >
+                    <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </main>
   );
@@ -344,7 +384,7 @@ function SyncCard({
         </strong>
         <span data-tone={broken ? "warn" : undefined}>
           {!folderName
-            ? "Pick a folder in Google Drive and your highlights follow you between devices."
+            ? "Pick a folder in Google Drive and your library, highlights and place follow you between devices."
             : status.kind === "needs-permission"
               ? "Allow access to keep syncing. Your highlights are safe on this device."
               : broken
