@@ -171,14 +171,16 @@ the supported setup; it has not been run locally).
   running window; the print preview shows the PDF; window size and position come back after a restart;
   the title bar follows the dark theme and the window title follows the document; scanned-PDF text
   recognition runs offline from the app's own origin; `Ctrl+W` and `F11` work.
+- **CI-built installer (MSVC toolchain):** installed per user into a temporary folder; the "On your
+  other devices" shelf listed a document from another device's library file, then it was uninstalled.
 
-**Not exercised in the desktop app:** the shared library and reading-position sync (the "On your other
-devices" shelf). That code is shared with the web app and was run against a real Google Drive for desktop
-folder (`G:\My Drive`) from the browser build, and is covered by two-device tests on disk; the Windows
-shell itself was not rebuilt for it. Also not exercised: a clean-machine install, an actual Google Drive for desktop folder (a plain local
+**Not exercised in the desktop app:** reading-position sync end to end (resuming at another device's
+page). That code is shared with the web app, was run against a real Google Drive for desktop folder
+(`G:\My Drive`) from the browser build, and is covered by two-device tests on disk. Also not exercised:
+a clean-machine install, an actual Google Drive for desktop folder in the CDP-driven runs (a plain local
 folder was used), dragging files from Explorer onto the window, "Open with" from Explorer's menu, the
 `Ctrl+O` and `F5` keys from a physical keyboard, whether the native watcher gets events on a Drive
-virtual drive, the MSVC toolchain, and `cargo fmt` and `clippy` (not installed on the build machine).
+virtual drive, a local MSVC build, and `cargo fmt` and `clippy` (not installed on the build machine).
 
 ## Not done yet
 

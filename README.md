@@ -16,8 +16,8 @@
 
 > **Status: early development.** The web app works today and is hosted:
 > **[Open the web app](https://abubakarsiddik31.github.io/glimmark/app/)** (folder sync needs desktop
-> Chrome or Edge; reading and highlighting work in any modern browser). The Android and Windows apps
-> are being built right now. You can also run it from source (see [Quick start](#quick-start)).
+> Chrome or Edge; reading and highlighting work in any modern browser). The Windows and Android apps
+> are built by CI but not released yet: Windows has been tested on one PC, Android not yet on a phone. You can also run it from source (see [Quick start](#quick-start)).
 
 ![Glimmark reader with colored highlights and the selection toolbar](docs/images/reader.png)
 
