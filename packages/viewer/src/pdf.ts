@@ -17,6 +17,8 @@ export interface LoadedPdf {
   title?: string;
   /** Text recognized from scanned pages. Find, read aloud and the page views read it from here. */
   ocr: OcrPages;
+  /** Release the document and its worker. Safe to call twice. */
+  close(): Promise<void>;
 }
 
 /**
@@ -94,6 +96,7 @@ export async function loadPdf(data: Uint8Array, options: LoadOptions = {}): Prom
       numPages: doc.numPages,
       title: meta?.Title || undefined,
       ocr: new OcrPages(),
+      close: () => task.destroy().catch(() => undefined),
     };
   } catch (error) {
     throw classifyLoadError(error);
@@ -105,6 +108,32 @@ export async function firstPageSize(pdf: LoadedPdf): Promise<{ w: number; h: num
   const page = await pdf.doc.getPage(1);
   const v = page.getViewport({ scale: 1 });
   return { w: v.width, h: v.height };
+}
+
+/**
+ * A small JPEG of one page (the first by default), used as a document's cover. Resolves to
+ * undefined when the page can't be drawn: a cover is a nicety and must never block opening.
+ */
+export async function renderCover(
+  pdf: LoadedPdf,
+  width = 360,
+  pageNumber = 1,
+): Promise<Blob | undefined> {
+  try {
+    const page = await pdf.doc.getPage(pageNumber);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: width / base.width });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    await page.render({ canvas, viewport, background: "#ffffff" }).promise;
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.82));
+    canvas.width = 0;
+    canvas.height = 0;
+    return blob ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 // --- Text -------------------------------------------------------------------------------------

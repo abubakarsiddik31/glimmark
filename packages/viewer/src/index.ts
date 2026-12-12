@@ -25,6 +25,7 @@ export {
   getOutline,
   getPageText,
   loadPdf,
+  renderCover,
   looksLikePdf,
   classifyLoadError,
   PdfLoadError,
