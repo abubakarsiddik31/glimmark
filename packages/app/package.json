@@ -13,14 +13,18 @@
   "dependencies": {
     "@glimmark/core": "workspace:*",
     "@glimmark/viewer": "workspace:*",
+    "@tesseract.js-data/eng": "^1.0.0",
     "idb": "^8.0.4",
     "lucide-react": "^1.90.0",
-    "react": "^19.3.1"
+    "react": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.2.0",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
