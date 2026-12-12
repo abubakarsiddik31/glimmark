@@ -65,9 +65,13 @@ Works today in the web app:
 - **Offline first:** everything is stored on the device, and the installed web app opens documents you
   have already added without a network; sync catches up when the folder is reachable.
 
-In progress (being implemented now):
+Status by platform:
 
-- Android app (Capacitor) and Windows app (Tauri). Both are scaffolded but not usable yet.
+| Platform | Status                                                                                                                                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web      | Works today.                                                                                                                                                                                                          |
+| Android  | Written and unit-tested (Capacitor app, a native Drive-folder plugin, Open with Glimmark, OCR bundled), **not yet tested on a device**. CI builds a debug APK; the [device checklist](apps/mobile/README.md) is next. |
+| Windows  | Tauri app scaffolded, not usable yet.                                                                                                                                                                                 |
 
 Planned: export highlights as CSV or JSON, tags and bookmarks, search across all highlights. See the
 [roadmap](docs/02-roadmap.md).
@@ -101,7 +105,7 @@ pnpm check
 | Path              | What                                                                                                                                           |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`        | Web app and PWA, the reference host                                                                                                            |
-| `apps/mobile`     | Android shell ([Capacitor](apps/mobile/README.md)), in progress                                                                                |
+| `apps/mobile`     | Android shell ([Capacitor](apps/mobile/README.md)), not yet device-tested                                                                      |
 | `apps/windows`    | Windows shell ([Tauri 2](apps/windows/README.md)), in progress                                                                                 |
 | `packages/core`   | Data model, conflict-free merge, sync engine, folder storage (pure TypeScript, tested)                                                         |
 | `packages/viewer` | PDF.js rendering, content fingerprints, highlight overlay                                                                                      |

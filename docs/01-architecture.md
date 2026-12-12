@@ -57,7 +57,8 @@ interface FolderAdapter {
 ```
 
 Implementations: `FileSystemAccessFolder` (web and Windows, done), a Storage Access Framework adapter
-(Android, M5), and in-memory fakes for tests.
+(Android, `apps/mobile/src/saf`, written and unit-tested but not yet run on a device), and in-memory fakes
+for tests.
 
 ## Data model
 
