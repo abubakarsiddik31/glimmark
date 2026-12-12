@@ -169,11 +169,20 @@ export function restoreAnnotation(
   return replace(doc, { ...rest, updatedAt: now, deviceId });
 }
 
-/** Live annotations in reading order. */
-export function activeAnnotations(doc: GlimmarkDoc): Annotation[] {
-  return Object.values(doc.annotations)
+/**
+ * Live annotations in reading order, from a document's `annotations` map. Taking the map rather
+ * than the whole document lets callers memoize on it, so saving a new reading position (which
+ * leaves the map untouched) doesn't rebuild the list.
+ */
+export function liveAnnotations(annotations: GlimmarkDoc["annotations"]): Annotation[] {
+  return Object.values(annotations)
     .filter((a) => !a.deleted)
     .sort((a, b) => a.page - b.page || (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0));
+}
+
+/** Live annotations in reading order. */
+export function activeAnnotations(doc: GlimmarkDoc): Annotation[] {
+  return liveAnnotations(doc.annotations);
 }
 
 export function annotationsOnPage(doc: GlimmarkDoc, page: number): Annotation[] {

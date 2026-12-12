@@ -3,6 +3,7 @@ import {
   activeAnnotations,
   addAnnotation,
   highlightsToMarkdown,
+  liveAnnotations,
   normalizeRects,
   removeAnnotation,
   restoreAnnotation,
@@ -225,5 +226,19 @@ describe("queries and export", () => {
   it("records reading position", () => {
     const d = setReadingPosition(emptyDoc("fp"), { page: 4, offset: 0.3 }, "pc", 5);
     expect(d.readingPosition).toEqual({ page: 4, offset: 0.3, updatedAt: 5, deviceId: "pc" });
+  });
+
+  it("keeps the annotations map itself when only the reading position changes", () => {
+    const before = addAnnotation(emptyDoc("fp"), { id: "a", ...base }, "pc", 1);
+    const after = setReadingPosition(before, { page: 2, offset: 0 }, "pc", 2);
+    expect(after.annotations).toBe(before.annotations);
+  });
+
+  it("lists live annotations in reading order from the map alone", () => {
+    let d = addAnnotation(emptyDoc("fp"), { id: "late", ...base, page: 3 }, "pc", 1);
+    d = addAnnotation(d, { id: "early", ...base, page: 1 }, "pc", 2);
+    d = addAnnotation(d, { id: "gone", ...base, page: 2 }, "pc", 3);
+    d = removeAnnotation(d, "gone", "pc", 4);
+    expect(liveAnnotations(d.annotations).map((a) => a.id)).toEqual(["early", "late"]);
   });
 });
