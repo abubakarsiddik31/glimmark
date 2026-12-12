@@ -271,7 +271,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
   const addFiles = useCallback(
     async (files: PickedPdf[], skipped: string[] = []) => {
       if (!session) return;
-      const failures: { name: string; message: string }[] = [];
+      const failures: { name: string; message: string; quota: boolean }[] = [];
       const added: LibraryEntry[] = [];
       let alreadyThere = 0;
       let openAfter: { entry: LibraryEntry; pdf: LoadedPdf } | undefined;
@@ -325,6 +325,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           const kind = (error as PdfLoadError | undefined)?.kind;
           failures.push({
             name: file.name,
+            quota: isQuotaError(error),
             message: kind
               ? describeLoadError(kind, file.name)
               : isQuotaError(error)
@@ -357,7 +358,9 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
         lines.push(
           failures.length === 1
             ? failures[0]!.message
-            : `${failures.length} files couldn't be opened: ${failures.map((f) => f.name).join(", ")}.`,
+            : `${failures.length} files couldn't be added: ${failures.map((f) => f.name).join(", ")}.${
+                failures.every((f) => f.quota) ? ` ${OUT_OF_SPACE}` : ""
+              }`,
         );
       }
       if (lines.length > 0) {
