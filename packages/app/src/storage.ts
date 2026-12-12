@@ -10,6 +10,8 @@ export interface LibraryEntry {
   numPages: number;
   /** Last page read, 1-based. */
   page: number;
+  /** How far down that page the reader was, 0..1. Absent in entries saved by older versions. */
+  offset?: number;
   openedAt: number;
 }
 
@@ -35,6 +37,8 @@ interface Schema extends DBSchema {
   meta: { key: string; value: string };
   /** Keyed `<fingerprint>:<page>`. */
   ocr: { key: string; value: OcrRecord };
+  /** Cover image of each document (its first page), keyed by fingerprint. */
+  thumbs: { key: string; value: Blob };
 }
 
 /** Everything the app keeps on this device. Wrapped so tests and other hosts can swap it. */
@@ -47,6 +51,10 @@ export interface Storage {
   putPdf(id: string, data: Uint8Array): Promise<void>;
   getDoc(fingerprint: string): Promise<GlimmarkDoc | undefined>;
   listDocs(): Promise<string[]>;
+  /** How many marks (highlights, notes, drawings) each document has, by fingerprint. */
+  countMarks(): Promise<Map<string, number>>;
+  getThumb(id: string): Promise<Blob | undefined>;
+  putThumb(id: string, image: Blob): Promise<void>;
   putDoc(doc: GlimmarkDoc): Promise<void>;
   /** Every page of this PDF recognized so far, by page number. */
   getOcrPages(fingerprint: string): Promise<Map<number, OcrRecord>>;
@@ -75,11 +83,12 @@ class IdbStorage implements Storage {
     await this.db.put("library", entry);
   }
   async removeEntry(id: string) {
-    const tx = this.db.transaction(["library", "blobs", "ocr"], "readwrite");
+    const tx = this.db.transaction(["library", "blobs", "ocr", "thumbs"], "readwrite");
     await Promise.all([
       tx.objectStore("library").delete(id),
       tx.objectStore("blobs").delete(id),
       tx.objectStore("ocr").delete(ocrRange(id)),
+      tx.objectStore("thumbs").delete(id),
     ]);
     await tx.done;
     // Highlights are kept on purpose: re-adding the same PDF brings them back. Recognized text is
@@ -96,6 +105,22 @@ class IdbStorage implements Storage {
   }
   async listDocs() {
     return (await this.db.getAllKeys("docs")) as string[];
+  }
+  async countMarks() {
+    const counts = new Map<string, number>();
+    let cursor = await this.db.transaction("docs").store.openCursor();
+    while (cursor) {
+      const live = Object.values(cursor.value.annotations).filter((a) => !a.deleted).length;
+      counts.set(cursor.key, live);
+      cursor = await cursor.continue();
+    }
+    return counts;
+  }
+  getThumb(id: string) {
+    return this.db.get("thumbs", id);
+  }
+  async putThumb(id: string, image: Blob) {
+    await this.db.put("thumbs", image, id);
   }
   async putDoc(doc: GlimmarkDoc) {
     await this.db.put("docs", doc, doc.fingerprint);
@@ -115,7 +140,7 @@ class IdbStorage implements Storage {
 let instance: Promise<Storage> | undefined;
 
 export function openStorage(): Promise<Storage> {
-  instance ??= openDB<Schema>("glimmark", 2, {
+  instance ??= openDB<Schema>("glimmark", 3, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore("library", { keyPath: "id" });
@@ -124,6 +149,7 @@ export function openStorage(): Promise<Storage> {
         db.createObjectStore("meta");
       }
       if (oldVersion < 2) db.createObjectStore("ocr");
+      if (oldVersion < 3) db.createObjectStore("thumbs");
     },
   }).then((db) => new IdbStorage(db));
   return instance;

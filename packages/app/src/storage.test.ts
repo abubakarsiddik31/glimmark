@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
+import { emptyDoc, addAnnotation, removeAnnotation } from "@glimmark/core";
 import { openStorage, type LibraryEntry, type OcrRecord } from "./storage";
 
 const record = (page: number, text = "word"): OcrRecord => ({
@@ -59,5 +60,37 @@ describe("recognized text cache", () => {
     await storage.putOcrPage("gone", record(1));
     await storage.removeEntry("gone");
     expect((await storage.getOcrPages("gone")).size).toBe(0);
+  });
+});
+
+describe("library extras", () => {
+  const mark = (id: string) => ({
+    id,
+    page: 1,
+    rects: [{ x: 0, y: 0, w: 0.1, h: 0.1 }],
+    quote: id,
+    color: "yellow",
+  });
+
+  it("counts live marks per document and skips deleted ones", async () => {
+    const storage = await openStorage();
+    let doc = emptyDoc("counted");
+    doc = addAnnotation(doc, mark("a"), "d", 1);
+    doc = addAnnotation(doc, mark("b"), "d", 2);
+    doc = removeAnnotation(doc, "b", "d", 3);
+    await storage.putDoc(doc);
+    await storage.putDoc(emptyDoc("blank"));
+    const counts = await storage.countMarks();
+    expect(counts.get("counted")).toBe(1);
+    expect(counts.get("blank")).toBe(0);
+  });
+
+  it("keeps a cover image until the entry is removed", async () => {
+    const storage = await openStorage();
+    await storage.putEntry({ id: "cov", name: "Cover", numPages: 1, page: 1, openedAt: 1 });
+    await storage.putThumb("cov", new Blob(["jpeg"], { type: "image/jpeg" }));
+    expect(await storage.getThumb("cov")).toBeDefined();
+    await storage.removeEntry("cov");
+    expect(await storage.getThumb("cov")).toBeUndefined();
   });
 });
