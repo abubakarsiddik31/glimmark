@@ -58,14 +58,25 @@ export async function findScannedPages(
 }
 
 /** Draw one page upright (as it is oriented at rotation 0) at a size that suits recognition. */
-export async function renderPageForOcr(pdf: LoadedPdf, pageNumber: number): Promise<OcrImage> {
+export async function renderPageForOcr(
+  pdf: LoadedPdf,
+  pageNumber: number,
+  signal?: AbortSignal,
+): Promise<OcrImage> {
   const page = await pdf.doc.getPage(pageNumber);
   const base = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: ocrRenderScale(base.width, base.height) });
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
-  await page.render({ canvas, viewport }).promise;
+  const task = page.render({ canvas, viewport });
+  const stop = () => task.cancel();
+  signal?.addEventListener("abort", stop, { once: true });
+  try {
+    await task.promise;
+  } finally {
+    signal?.removeEventListener("abort", stop);
+  }
   page.cleanup();
   return canvas;
 }

@@ -1,3 +1,4 @@
+import { glimmarkOcrAssets } from "@glimmark/app/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -5,11 +6,22 @@ import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   plugins: [
     react(),
+    glimmarkOcrAssets(),
     VitePWA({
       registerType: "autoUpdate",
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,svg,mjs,ico}"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // Text recognition is big (about 15 MB) and rarely needed: keep it out of the install
+        // and cache it the first time it is used, so it then works offline.
+        globIgnores: ["ocr/**"],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith("/ocr/"),
+            handler: "CacheFirst",
+            options: { cacheName: "glimmark-ocr", expiration: { maxEntries: 20 } },
+          },
+        ],
       },
       manifest: {
         name: "Glimmark",

@@ -1,4 +1,5 @@
 import type { FolderAdapter } from "@glimmark/core";
+import type { OcrEngine } from "@glimmark/viewer";
 
 export interface PickedPdf {
   name: string;
@@ -28,6 +29,11 @@ export interface PlatformAdapter {
   pickSyncFolder?(): Promise<SyncFolder | undefined>;
   restoreSyncFolder?(): Promise<SyncFolder | undefined>;
   forgetSyncFolder?(): Promise<void>;
+  /**
+   * Text recognition for scanned PDFs. Optional: the shared app brings a browser engine
+   * (Tesseract in a Web Worker); a native shell can supply its own instead.
+   */
+  createOcrEngine?(): Promise<OcrEngine>;
 }
 
 /** Works in any WebView or browser. Native shells can override with a better picker. */
