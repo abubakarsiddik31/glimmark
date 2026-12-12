@@ -135,7 +135,10 @@ sharing and account security. Optional end-to-end encryption of the JSON files i
 ## Offline and local storage
 
 - IndexedDB (via `idb`) holds: library entries, `GlimmarkDoc`s, cached PDF blobs (LRU, user-set cap),
-  the folder handle, a stable random `deviceId`, and settings.
+  first-page cover images, recognized text, the folder handle, a stable random `deviceId`, and settings.
+  Per-document view settings (zoom, layout, rotation) are kept in `localStorage`.
+- A failed write (for example a full device) is reported to the reader; edits stay in memory and the
+  save is retried. PDF.js, the reader and pdf-lib load only when needed, so the first script is small.
 - Android and Windows bundle the app locally; the web build uses a service worker for the app shell.
 - Local state is the source of truth for the UI; sync is a background reconciliation.
 

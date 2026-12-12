@@ -33,8 +33,9 @@ Source of truth for all three apps. Page-level overrides go in `pages/<name>.md`
 | `--line`       | `#E7E2D8` | `#353029` | Hairlines, card borders        |
 | `--primary`    | `#292524` | `#F5F1EA` | Primary button fill            |
 | `--on-primary` | `#FAFAF9` | `#171412` | Text on primary                |
+| `--field-line` | `#8F8880` | `#756D64` | Text field borders (≥ 3:1)     |
 | `--accent`     | `#B45309` | `#F59E0B` | Focus ring, active item, links |
-| `--progress`   | `#2F7D4F` | `#6FCF97` | Reading progress, "synced"     |
+| `--progress`   | `#2A7348` | `#6FCF97` | Reading progress, "synced"     |
 | `--warn`       | `#92400E` | `#FBBF24` | "Changes waiting"              |
 | `--danger`     | `#B91C1C` | `#F87171` | Errors, delete                 |
 
@@ -73,6 +74,9 @@ Rendered with `mix-blend-mode: multiply` on light paper and 45 % opacity in dark
 - **Library card:** cover, title, progress bar, highlight count, sync state.
 - **Sync chip:** icon + short text (`Synced`, `3 changes waiting`, `Folder not connected`).
 - **Highlights panel:** bottom sheet on phone, right margin panel ≥ 960 px.
+- **Toast:** one message at a time at the bottom, 5 s (8 s with an action or an error), paused while hovered or focused. Errors use `role="alert"` and a red edge; "Undo" lives in the toast.
+- **Dialog:** native modal, 8 px radius cards, title + close, actions right-aligned, primary last.
+- **Menu:** opens from its button, arrow-key navigation, flips and slides to stay inside the window.
 
 ## Anti-patterns for this product
 

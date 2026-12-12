@@ -39,22 +39,24 @@ The reader follows the toolbar of Microsoft Edge's built-in PDF viewer.
 
 ## Screens
 
-| #   | Screen            | Platforms                                          | Key elements                                                                                                                                                              |
-| --- | ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Library           | all                                                | Sync-folder card, "Recent" grid with cover, progress bar and page, "Add PDF"; empty state invites adding a first PDF                                                      |
-| 2   | Reader            | all                                                | Edge-style toolbar (always visible; focus mode hides it), tool options row, find bar, contents/pages sidebar, highlights panel, bottom bar with page slider and sync chip |
-| 3   | Selection toolbar | all                                                | Floating, five marker colors, note, copy, delete (M2)                                                                                                                     |
-| 4   | Highlights        | phone: bottom sheet · ≥ 960 px: right margin panel | List by page with serif quote, color filter, tap to jump, note editing (M2)                                                                                               |
-| 5   | Sync folder setup | all                                                | One screen: what a sync folder is, "Choose folder", status and last change per device                                                                                     |
-| 6   | Search            | all                                                | In document; later across all highlights                                                                                                                                  |
-| 7   | Export            | all                                                | Annotated PDF, Markdown, CSV, JSON                                                                                                                                        |
-| 8   | Settings          | all                                                | Theme, default color, cache size, delete Glimmark files                                                                                                                   |
+| #   | Screen            | Platforms                                          | Key elements                                                                                                                                                                                                  |
+| --- | ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Library           | all                                                | Sync-folder card, search and sort, grid of first-page covers with progress, page and highlight count, a card menu (rename, remove with undo), "Add PDF" or drop files; empty state invites adding a first PDF |
+| 2   | Reader            | all                                                | Edge-style toolbar (always visible; focus mode hides it), tool options row, find bar, contents/pages sidebar, highlights panel, bottom bar with page slider and sync chip                                     |
+| 3   | Selection toolbar | all                                                | Floating, five marker colors, note, copy, delete (M2)                                                                                                                                                         |
+| 4   | Highlights        | phone: bottom sheet · ≥ 960 px: right margin panel | List by page with serif quote, color filter, tap to jump, note editing (M2)                                                                                                                                   |
+| 5   | Sync folder setup | all                                                | One screen: what a sync folder is, "Choose folder", status and last change per device                                                                                                                         |
+| 6   | Search            | all                                                | In document; later across all highlights                                                                                                                                                                      |
+| 7   | Export            | all                                                | Annotated PDF, Markdown, CSV, JSON                                                                                                                                                                            |
+| 8   | Settings          | all                                                | Theme, default color, cache size, delete Glimmark files                                                                                                                                                       |
 
 Screens 1, 2 and the folder card of 5 are implemented in `packages/app`.
 
 ## Key interactions
 
-- **Reading:** the toolbar stays visible; focus mode (full screen) hides it and any click on the page brings it back. Keys: `←/→`, `PgUp/PgDn`, `Home/End` pages; `Ctrl` + `F` find, `+`/`−`/`0` zoom, `[`/`]` rotate, `G` go to page, `S` save, `P` print; `Esc` closes find, leaves a tool, or goes back.
+- **Reading:** the toolbar stays visible; focus mode (full screen) hides it and any click on the page brings it back. On a touch screen a tap on the page hides or shows the bars. Keys work wherever focus is: `←/→`, `PgUp/PgDn`, `Home/End` pages; `Ctrl` + `F` find, `Ctrl` + `G` go to page, `+`/`−`/`0` zoom, `R` (`Shift` + `R`) rotate, `H` `D` `T` `E` highlight, draw, text and erase tools, `Ctrl` + `S` save, `Ctrl` + `P` print, `?` the shortcut list; `Esc` closes find, leaves a tool, or goes back. Zoom, page layout and rotation are remembered per document, and the exact spot on the page is restored when it is reopened.
+- **Adding documents:** the picker accepts several PDFs; files can also be dropped anywhere on the page or opened with the installed app. A protected PDF asks for its password (never stored), and each file that fails says why and what to do.
+- **Removing:** "Remove from library" hides the card at once and offers Undo; the file is deleted when the message goes away. Highlights are kept, so adding the same PDF again brings them back.
 - **Create highlight (touch):** long-press a word → drag handles → toolbar above the selection → tap a color. Last color is remembered.
 - **Create highlight (mouse):** select text → toolbar appears; keys `1`–`5` pick a color, `N` adds a note.
 - **Change or delete:** tap a highlight → same toolbar with the active color ringed. Delete shows an Undo snackbar.
@@ -64,7 +66,8 @@ Screens 1, 2 and the folder card of 5 are implemented in `packages/app`.
 ## Accessibility
 
 - Text contrast ≥ 4.5:1 in light and dark; status is never color-only (icon + text).
-- Visible focus ring (3 px amber) on every control; full keyboard use on desktop.
+- Visible focus ring (3 px amber) on every control; full keyboard use on desktop. Menus open with `↓`, move with the arrow keys, `Home` and `End`, close with `Esc` and return focus to their button.
+- Form field borders meet 3:1; dialogs are native modals (focus trapped, `Esc` closes).
 - 44 px minimum targets, 8 px gaps; 48 dp on Android.
 - Highlights panel is a real list so annotations can be read without the canvas.
 - Respects `prefers-color-scheme` and `prefers-reduced-motion`.
@@ -80,3 +83,9 @@ Sentence case, verb-first buttons, no "please", no exclamation marks.
 | No highlights      | **No highlights yet** — Select text in the page to mark it.                                                     |
 | Waiting            | 3 changes waiting. They'll sync when the folder is available.                                                   |
 | Folder unavailable | Can't reach your sync folder. Your highlights are safe on this device. [Choose folder]                          |
+| Access revoked     | **Reconnect** _folder_ — Allow access to keep syncing. Your highlights are safe on this device. [Reconnect]     |
+| Protected PDF      | **Password needed** — "_name_" is protected. Enter its password to open it. Glimmark doesn't keep the password. |
+| Not a PDF          | "_name_" isn't a PDF, so Glimmark can't open it.                                                                |
+| Damaged PDF        | "_name_" looks damaged or incomplete. Try downloading or exporting it again. [Remove]                           |
+| Device full        | This device is out of storage space. Remove documents you no longer read, or free up space, then try again.     |
+| Reader crashed     | **This document stopped responding** — Your highlights are saved. [Try again] [Back to library]                 |

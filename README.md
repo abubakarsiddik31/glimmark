@@ -48,6 +48,9 @@ needs a folder. Details: [docs/01-architecture.md](docs/01-architecture.md).
 
 Works today in the web app:
 
+- **Library:** add several PDFs at once with the picker or by dropping them on the page, search and
+  sort them, rename or remove one (with undo), and see each one's cover, reading progress and highlight
+  count. Password-protected PDFs ask for the password; damaged or non-PDF files say so.
 - **Highlights:** five marker colors, plus underline and strikethrough, a note on any mark, and a
   highlights panel that jumps to each one.
 - **Edge-style PDF tools:** contents and page thumbnails, zoom and fit, rotate, one or two page views,
@@ -57,14 +60,16 @@ Works today in the web app:
   annotations, so other apps can read them. Your original is never changed.
 - **Folder sync:** the flow above, on desktop Chrome and Edge. Other browsers can read and highlight
   locally but cannot pick a sync folder yet.
-- **Offline first:** everything is stored on the device; sync catches up when the folder is reachable.
+- **Scanned PDFs:** on-device text recognition makes them searchable, selectable and highlightable.
+- **Keyboard:** page, zoom, rotate and tool shortcuts; press `?` in the reader for the full list.
+- **Offline first:** everything is stored on the device, and the installed web app opens documents you
+  have already added without a network; sync catches up when the folder is reachable.
 
 In progress (being implemented now):
 
-- OCR for scanned PDFs, on-device, so they can be searched and highlighted.
 - Android app (Capacitor) and Windows app (Tauri). Both are scaffolded but not usable yet.
 
-Planned: export highlights as Markdown, CSV or JSON, tags and bookmarks, library search. See the
+Planned: export highlights as CSV or JSON, tags and bookmarks, search across all highlights. See the
 [roadmap](docs/02-roadmap.md).
 
 | Library and sync folder                                                      | Highlights panel                                                          |
