@@ -18,6 +18,11 @@ in Android's own file picker. No sign-in, no API keys.
   `<fingerprint>.<deviceId>.glimmark.json` file per device per PDF, so Drive never makes a conflicted
   copy. It syncs when the app opens or resumes, when a connection returns, every few minutes, and (where
   the provider says so) when a file changes.
+- **Follows you across devices:** each device also writes a small `library.<deviceId>.glimmark.json`
+  listing what it has. Documents you opened on your PC show up under **On your other devices** with
+  your page, and opening one asks for the PDF (if you already have it on the phone it opens straight
+  away at the page you left off). Edits keep their order even when the phone's clock is wrong, and
+  deleted highlights are forgotten after 90 days.
 - **Add PDFs:** the system picker (several at once), **Open with Glimmark** from Files, Drive, Gmail
   and browsers, and **Share to Glimmark**. A PDF opened while the app is running is added to the
   library without restarting it.
@@ -123,6 +128,14 @@ system picker really is writable and the file reaches another device.
    folder card should ask to reconnect, and reconnecting reopens the picker.
 8. Try a local folder (`Documents/Glimmark`) too, and a folder that is marked offline in Drive and one
    that is not.
+9. Library across devices: open a PDF on the PC, wait for Drive, then open Glimmark on the phone. The
+   PDF should be listed under **On your other devices** with the PC's page. Tap it, choose the same
+   PDF, and it should open at that page with a short "continued from your other device" message.
+   Check that `library.<device id>.glimmark.json` appears in the folder (one per device) and that
+   removing an entry from the shelf (the dismiss button) keeps it gone until the PC opens it again.
+10. Set the phone's clock an hour back (turn off automatic time), delete a highlight that was made on
+    the PC, and check the PC still shows it deleted after both have synced (the clock never goes
+    behind edits it has seen).
 
 ### B. Adding and opening PDFs
 

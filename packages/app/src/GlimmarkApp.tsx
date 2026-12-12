@@ -198,6 +198,14 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
     [shelf, entries, dismissed],
   );
 
+  // A document the reader hid and later added here is no longer "elsewhere": forget the hiding, so
+  // removing it again lets it come back on the shelf.
+  useEffect(() => {
+    if (dismissed.some((id) => entries.some((e) => e.id === id))) {
+      setDismissed(dismissed.filter((id) => !entries.some((e) => e.id === id)));
+    }
+  }, [entries, dismissed, setDismissed]);
+
   // --- Library facts: highlight counts and covers --------------------------------------------
   const lastSynced = status.kind === "idle" ? status.lastSynced : undefined;
   const inLibrary = reading === undefined;

@@ -1838,3 +1838,9 @@ button.gm-primary:active:not(:disabled) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.gm-elsewhere li button {
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
+}

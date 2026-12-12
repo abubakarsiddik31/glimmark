@@ -48,7 +48,8 @@ export class SyncManager {
   setFolder(folder: FolderAdapter | undefined, waitingForPermission = false): void {
     this.remote = folder ? new FolderRemoteStore(folder, this.deviceId) : undefined;
     this.catalog = folder ? new FolderCatalog(folder, this.deviceId) : undefined;
-    if (!folder && this.shelf.size > 0) this.setShelf(new Map());
+    // What another folder listed says nothing about this one.
+    if (this.shelf.size > 0) this.setShelf(new Map());
     this.lastSynced = undefined;
     this.setStatus(
       folder ? { kind: "idle" } : { kind: waitingForPermission ? "needs-permission" : "off" },
