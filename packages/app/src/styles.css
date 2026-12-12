@@ -561,6 +561,17 @@ button svg[data-spinning] {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+
+  /* Looping animations would flicker at that speed; show their resting state instead. */
+  .gm-spinner,
+  button svg[data-spinning],
+  .gm-skeleton .gm-cover,
+  .gm-skeleton-line,
+  .gm-page[data-painted="false"],
+  .gm-page-skeleton,
+  .gm-doc[aria-busy="true"]:empty::before {
+    animation: none;
+  }
 }
 
 /* Selection toolbar --------------------------------------------------- */
