@@ -1,9 +1,13 @@
 package dev.glimmark.app.saf
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.provider.DocumentsContract
 import android.util.Base64
 import androidx.activity.result.ActivityResult
@@ -14,8 +18,11 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -41,6 +48,21 @@ class GlimmarkSafPlugin : Plugin() {
 
     /** Files being read in pieces, by handle. */
     private val streams = ConcurrentHashMap<String, InputStream>()
+
+    /** What a file the web side is writing piece by piece becomes once it is complete. */
+    private class Output(
+        val stream: OutputStream,
+        /** The document made in the save dialog, or null for a print job. */
+        val document: Uri?,
+        /** The private file a print job is written to, or null for a save. */
+        val printFile: File?,
+        val title: String,
+    )
+
+    /** Files being written in pieces, by handle. */
+    private val outputs = ConcurrentHashMap<String, Output>()
+
+    private var watcher: ContentObserver? = null
 
     override fun load() {
         storage = SafStorage(context)
@@ -226,6 +248,138 @@ class GlimmarkSafPlugin : Plugin() {
         }
     }
 
+    // --- Saving and printing --------------------------------------------------------------------
+
+    /**
+     * Opens the system "save as" dialog. Resolves with a `handle` to write the bytes to (piece by
+     * piece, so a large PDF is never one bridge message), or with nothing if they cancel.
+     */
+    @PluginMethod
+    fun beginSave(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = call.getString("type") ?: "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, call.getString("filename") ?: "Document")
+        }
+        startActivityForResult(call, intent, "beginSaveResult")
+    }
+
+    @ActivityCallback
+    private fun beginSaveResult(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        val document = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || document == null) {
+            call.resolve(JSObject()) // Cancelled: no handle.
+            return
+        }
+        answer(call) {
+            val handle = UUID.randomUUID().toString()
+            outputs[handle] = Output(storage.openOutput(document), document, null, "")
+            call.resolve(JSObject().put("handle", handle))
+        }
+    }
+
+    /** Starts a print job: the bytes are collected in a private file and printed on `finishOutput`. */
+    @PluginMethod
+    fun beginPrint(call: PluginCall) = answer(call) {
+        val directory = File(context.cacheDir, "print").apply { mkdirs() }
+        val file = File.createTempFile("print-", ".pdf", directory)
+        val handle = UUID.randomUUID().toString()
+        outputs[handle] = Output(
+            FileOutputStream(file),
+            null,
+            file,
+            call.getString("title") ?: "Document",
+        )
+        call.resolve(JSObject().put("handle", handle))
+    }
+
+    @PluginMethod
+    fun writeOutput(call: PluginCall) = answer(call) {
+        val handle = call.getString("handle")
+            ?: throw SafException("NOT_FOUND", "That file is not open any more.")
+        val output = outputs[handle]
+            ?: throw SafException("NOT_FOUND", "That file is not open any more.")
+        val bytes = Base64.decode(call.getString("data") ?: "", Base64.NO_WRAP)
+        try {
+            output.stream.write(bytes)
+        } catch (e: IOException) {
+            discardOutput(handle)
+            throw SafException("IO", "The file could not be written: ${e.message}", e)
+        }
+        call.resolve()
+    }
+
+    /** Closes the file (which is where a provider reports a failed upload) and starts a print job. */
+    @PluginMethod
+    fun finishOutput(call: PluginCall) = answer(call) {
+        val handle = call.getString("handle")
+        val output = handle?.let { outputs.remove(it) }
+            ?: throw SafException("NOT_FOUND", "That file is not open any more.")
+        try {
+            output.stream.close()
+        } catch (e: IOException) {
+            output.document?.let { storage.deleteDocument(it) }
+            output.printFile?.delete()
+            throw SafException("IO", "The file could not be saved: ${e.message}", e)
+        }
+        val printFile = output.printFile
+        if (printFile != null) {
+            activity.runOnUiThread {
+                val printManager = activity.getSystemService(Context.PRINT_SERVICE) as PrintManager
+                printManager.print(
+                    output.title,
+                    PdfPrintAdapter(printFile, output.title),
+                    PrintAttributes.Builder().build(),
+                )
+            }
+        }
+        call.resolve()
+    }
+
+    /** Gives up on a file that could not be written completely. */
+    @PluginMethod
+    fun abortOutput(call: PluginCall) {
+        discardOutput(call.getString("handle"))
+        call.resolve()
+    }
+
+    private fun discardOutput(handle: String?) {
+        val output = handle?.let { outputs.remove(it) } ?: return
+        try {
+            output.stream.close()
+        } catch (ignored: IOException) {
+            // Already failing; nothing more to do with the stream.
+        }
+        output.document?.let { storage.deleteDocument(it) }
+        output.printFile?.delete()
+    }
+
+    // --- Changes in the sync folder -------------------------------------------------------------
+
+    /** Starts telling the web side (`folderChanged`) when the provider reports a change in the folder. */
+    @PluginMethod
+    fun watchFolder(call: PluginCall) = answer(call) {
+        val tree = uriParam(call)
+        stopWatching()
+        watcher = storage.watch(tree) {
+            execute { notifyListeners("folderChanged", JSObject().put("uri", tree.toString())) }
+        }
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun unwatchFolder(call: PluginCall) {
+        stopWatching()
+        call.resolve()
+    }
+
+    @Synchronized
+    private fun stopWatching() {
+        watcher?.let { storage.unwatch(it) }
+        watcher = null
+    }
+
     // --- Files opened from other apps ---------------------------------------------------------
 
     /**
@@ -251,7 +405,9 @@ class GlimmarkSafPlugin : Plugin() {
     override fun handleOnDestroy() {
         super.handleOnDestroy()
         workers.shutdownNow()
+        stopWatching()
         for (handle in streams.keys.toList()) closeQuietly(handle)
+        for (handle in outputs.keys.toList()) discardOutput(handle)
     }
 
     // --- Helpers ------------------------------------------------------------------------------

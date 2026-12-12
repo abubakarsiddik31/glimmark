@@ -195,6 +195,57 @@ class SafStorage(context: Context) {
         return OpenableInfo(uri, name ?: uri.lastPathSegment ?: "Document", size, mime)
     }
 
+    /**
+     * An output stream for a new document the reader just chose in the system "save" dialog (or for
+     * a private file). Prefers truncating mode, and falls back for providers that refuse it.
+     */
+    fun openOutput(uri: Uri): OutputStream {
+        for (mode in arrayOf("wt", "w")) {
+            try {
+                return resolver.openOutputStream(uri, mode)
+                    ?: throw SafException("UNAVAILABLE", "The file could not be opened for writing.")
+            } catch (ignored: IllegalArgumentException) {
+                // This provider does not know that mode; try the next.
+            } catch (ignored: UnsupportedOperationException) {
+                // Likewise.
+            } catch (e: FileNotFoundException) {
+                throw SafException("IO", "The file could not be opened for writing: ${e.message}", e)
+            } catch (e: SecurityException) {
+                throw permissionLost(e)
+            }
+        }
+        throw SafException("IO", "The provider cannot write that file.")
+    }
+
+    /** Removes a document we created and no longer want (a save that failed half way). */
+    fun deleteDocument(uri: Uri) {
+        try {
+            DocumentsContract.deleteDocument(resolver, uri)
+        } catch (ignored: Exception) {
+            // Best effort: an empty file is harmless.
+        }
+    }
+
+    /**
+     * Calls [callback] when the provider says something in the folder changed (another device's
+     * file arriving through Drive, for instance). Not every provider says so, and some say it
+     * after a plain listing, so the web side filters what it gets. Pass the result to [unwatch].
+     */
+    fun watch(treeUri: Uri, callback: () -> Unit): ContentObserver {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                callback()
+            }
+        }
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocumentId(treeUri))
+        resolver.registerContentObserver(children, true, observer)
+        return observer
+    }
+
+    fun unwatch(observer: ContentObserver) {
+        resolver.unregisterContentObserver(observer)
+    }
+
     fun openStream(uri: Uri): InputStream =
         try {
             resolver.openInputStream(uri)
