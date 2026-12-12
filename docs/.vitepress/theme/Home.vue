@@ -159,8 +159,8 @@ onMounted(() => {
           <div class="group">
             <div class="section-head">
               <h2 id="features-h">
-                Everything a reader needs.
-                <span class="muted">Nothing that needs an account.</span>
+                A PDF reader with every tool.
+                <span class="muted">No account needed.</span>
               </h2>
             </div>
             <div class="grid">
@@ -487,16 +487,30 @@ onMounted(() => {
             <div class="section-head"><h2>Where it runs</h2></div>
             <ul class="rows gm-platforms">
               <li>
-                <span class="rows__name">Web<small>Chrome, Edge and other browsers</small></span>
+                <span class="rows__name"
+                  ><img class="gm-plat" :src="to('/assets/icons/ui-globe.svg')" alt="" />Web<small
+                    >Chrome, Edge and other browsers</small
+                  ></span
+                >
                 <span class="rows__value">Works today</span>
               </li>
               <li>
-                <span class="rows__name">Windows<small>Native sync folder, installer</small></span>
+                <span class="rows__name"
+                  ><img
+                    class="gm-plat"
+                    :src="to('/assets/icons/ui-laptop.svg')"
+                    alt=""
+                  />Windows<small>Native sync folder, installer</small></span
+                >
                 <span class="rows__value">Testing</span>
               </li>
               <li>
                 <span class="rows__name"
-                  >Android<small>Open with Glimmark, OCR built in</small></span
+                  ><img
+                    class="gm-plat"
+                    :src="to('/assets/icons/ui-smartphone.svg')"
+                    alt=""
+                  />Android<small>Open with Glimmark, OCR built in</small></span
                 >
                 <span class="rows__value">Testing</span>
               </li>

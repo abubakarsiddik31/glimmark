@@ -1082,3 +1082,14 @@ html.dark .gm-piece {
 #start .gm-term + p {
   margin-top: var(--s-5);
 }
+
+.gm-plat {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin-right: 10px;
+  vertical-align: -4px;
+}
+html.dark .gm-plat {
+  filter: invert(1);
+}
