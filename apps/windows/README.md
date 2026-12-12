@@ -1,29 +1,181 @@
-# Glimmark for Windows (Tauri 2)
+# Glimmark for Windows
 
-Thin Tauri shell around the shared React app in `packages/app`.
+A [Tauri 2](https://tauri.app) shell around the shared React app in `packages/app`. It is the same reader
+as the web app, plus the things a desktop app should do: a native sync folder that never asks for
+permission again, native open and save dialogs, "Open with Glimmark", one window that remembers where it
+was, and a real installer. There is no account, no server and no API key.
 
-## Prerequisites
+## What the shell adds
 
-- Rust (stable) — `rustup`
-- Visual Studio Build Tools with the "Desktop development with C++" workload
-- WebView2 runtime (preinstalled on Windows 11)
-- Google Drive for desktop (free), to sync the folder you pick
+| Feature              | How                                                                                                                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Sync folder**      | Picked with the native folder dialog, which opens on Google Drive for desktop (`G:\My Drive`, or `%USERPROFILE%\Google Drive`) when it is installed. The path is remembered, so nothing is asked again after a restart.                                      |
+| **Safe file access** | The page never gets a file system handle. It can only ask the shell for a file by bare name (`<fingerprint>.<device>.glimmark.json`) in that one folder; paths, `..`, drive letters and Windows device names are refused (`names.rs`, tested on both sides). |
+| **Safe writes**      | Each write goes to a hidden temp file, is flushed, then renamed over the target, so a reader (or Drive) never sees half a file. Locked files (the Drive client scanning them) are retried with backoff for about 2.7 s.                                      |
+| **Live merge**       | A native watcher (`notify`) tells the app when another device's file lands, so highlights merge within about a second instead of at the next periodic sync. If the drive does not report changes, periodic sync still runs.                                  |
+| **Open PDFs**        | The native "Open PDF" dialog (several files), bytes read only when needed. Files dropped on the window work as in the web app.                                                                                                                               |
+| **Open with**        | Installed as an "Open with" choice for `.pdf` (it does **not** become the default). A PDF passed on the command line opens in the app. Starting a second copy focuses the running window and hands it the files.                                             |
+| **Window**           | Size and position are remembered. Title bar follows the Windows light or dark setting. The title shows the open document. Minimum size 480 x 480.                                                                                                            |
+| **Shortcuts**        | Same as the web reader, plus `Ctrl+O` open, `Ctrl+W` back to the library, `F11` full screen.                                                                                                                                                                 |
+| **Save**             | "Save", "Download original" and "Download highlights" use the native Save As dialog.                                                                                                                                                                         |
+| **Print**            | `Ctrl+P` prints the PDF with your marks through the Windows (WebView2) print preview: pick a printer or "Microsoft Print to PDF".                                                                                                                            |
+| **Links**            | Web and mail links open in the default browser. The window never navigates away from the app.                                                                                                                                                                |
+| **Offline OCR**      | Text recognition files are served from the app itself (`/ocr/...`), nothing is downloaded.                                                                                                                                                                   |
+| **Hardening**        | A strict content security policy, no DevTools or browser shortcuts (`F5`, `Ctrl+R`, ...) in release builds, and a capability file that lists exactly the commands the page may call.                                                                         |
 
-## First run
+## Install
 
-```powershell
-pnpm --filter @glimmark/windows tauri:dev     # run
-pnpm --filter @glimmark/windows tauri:build   # MSI + NSIS installer
+Download `Glimmark_<version>_x64-setup.exe` from the build artifacts, run it, and follow the wizard. It
+installs for the current user, so it does not ask for administrator rights. The installer shows the MIT
+license. Uninstalling removes the app and its "Open with" entries; your PDFs and sync folder are left alone.
+
+Windows 11 includes the WebView2 runtime. On Windows 10 the installer downloads it if it is missing.
+
+The installer is not code-signed yet, so Windows SmartScreen may say "unknown publisher": choose
+**More info**, then **Run anyway**.
+
+## Set up Google Drive sync
+
+1. Install [Google Drive for desktop](https://www.google.com/drive/download/) (free) and sign in.
+2. In Drive for desktop, check that "My Drive" is available. It is a drive letter (usually `G:`) in
+   streaming mode, or a folder in your profile in mirroring mode.
+3. In File Explorer, create a folder such as `My Drive\Glimmark`. In streaming mode, right-click it and
+   choose **Offline access, Available offline**, so Glimmark can always read it.
+4. In Glimmark, choose **Choose folder** in the library and pick that folder. Do the same on your other
+   computers, and on your phone with the Android app.
+
+Glimmark only reads and writes its own `*.glimmark.json` files in that folder. Your PDFs are not copied
+there.
+
+## Develop
+
+Requirements: Node 24, pnpm 10, Rust (stable), WebView2, and the C++ build tools for your Rust target.
+The usual setup is the MSVC toolchain with the **Visual Studio Build Tools** ("Desktop development with
+C++" workload). The GNU toolchain also works if `windres` can find a C preprocessor (see Troubleshooting).
+
+```sh
+pnpm install
+pnpm --filter @glimmark/windows tauri dev       # run with hot reload
+pnpm --filter @glimmark/windows tauri build     # NSIS installer in src-tauri/target/release/bundle/nsis
+pnpm --filter @glimmark/windows tauri build --debug   # faster, unoptimized, DevTools enabled
 ```
 
-## Icons
+Checks for this app:
 
-`src-tauri/icons/` holds the icons `tauri.conf.json` lists. They are generated from `assets/logo/*.svg` by
-`pnpm icons` (repo root). For the full Tauri set (Store logos, macOS `.icns`), run
-`pnpm --filter @glimmark/windows tauri icon ../../assets/icon-1024.png`.
+```sh
+pnpm --filter @glimmark/windows test            # TypeScript: names, folder adapter, files, shortcuts
+cd apps/windows/src-tauri && cargo test         # Rust: names, atomic writes, retries, args, watcher
+cd apps/windows/src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings
+```
 
-## Status
+CI builds the installer on every change (`.github/workflows/windows.yml`) and uploads it as an artifact.
 
-The Rust side and `tauri.conf.json` are scaffolded but **not yet compiled**. M4 adds opening a PDF
-passed on the command line (file association). Sync uses a Google Drive for desktop folder through the
-web File System Access API, so there is no sign-in or API key.
+### Layout
+
+| Path                            | What                                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------------------- |
+| `src/`                          | Web side: the `PlatformAdapter` for Windows. Talks to the shell only through `native.ts`. |
+| `src-tauri/src/folder.rs`       | Sync folder: dialog, remembered path, list, read, write by name                           |
+| `src-tauri/src/fsio.rs`         | Atomic write, retries with backoff, reads                                                 |
+| `src-tauri/src/names.rs`        | Which file names are accepted                                                             |
+| `src-tauri/src/watch.rs`        | Folder watcher                                                                            |
+| `src-tauri/src/pdfs.rs`         | Open dialog, command-line files, which PDFs the page may read                             |
+| `src-tauri/src/export.rs`       | Save As                                                                                   |
+| `src-tauri/src/links.rs`        | External links, navigation guard                                                          |
+| `src-tauri/capabilities/`       | What the window may call                                                                  |
+| `src-tauri/installer-hooks.nsh` | "Open with" registration                                                                  |
+| `../../scripts/windows-cdp.mjs` | Dev aid: drive the running window over the DevTools protocol                              |
+
+### Icons
+
+`src-tauri/icons/` is generated from `assets/logo/*.svg` by `pnpm icons` (repo root).
+
+### Troubleshooting
+
+- **`windres` fails with "gcc is not recognized"** (GNU toolchain without MinGW's `gcc`). `windres` only
+  uses `gcc -E` to preprocess the small resource file Tauri generates. Any `gcc` on `PATH` fixes it; so
+  does installing the MSVC toolchain, which is the supported setup.
+- **A blank window in `tauri dev`**: the dev server must be on port 1420 (`strictPort`).
+- **The app starts but says `WebView2Loader.dll` is missing** (GNU toolchain builds only): the DLL must sit
+  next to `glimmark.exe`. The installer ships it; for a bare `target
+elease` build, copy it from there.
+- **The first `tauri build` is slow**: it compiles Tauri and embeds the app (about 15 MB of it is OCR data).
+  Later builds are incremental. The NSIS tools are downloaded once by Tauri on first use.
+
+## Manual test checklist
+
+Run these on a clean Windows 11 account before a release.
+
+**Install**
+
+- [ ] The installer runs without administrator rights and shows the MIT license.
+- [ ] A Start menu entry and an uninstaller exist; the app starts from the Start menu.
+- [ ] In Settings, Apps, Default apps, Glimmark is listed for `.pdf`, and your default PDF app did not change.
+
+**Window**
+
+- [ ] Resize and move the window, close it, start it again: same size and position.
+- [ ] Switch Windows between light and dark: the title bar follows.
+- [ ] The window cannot be made smaller than 480 x 480. `F11` toggles full screen.
+- [ ] Opening a document puts its name in the title bar.
+
+**PDFs**
+
+- [ ] `Ctrl+O` and **Add PDF** open the native dialog and accept several files.
+- [ ] Drag two PDFs from Explorer onto the window: both are added. Drag a `.txt`: it is reported as skipped.
+- [ ] Right-click a PDF, **Open with, Glimmark**: it opens (or is added to the library when several arrive).
+- [ ] With Glimmark already open, run `glimmark.exe other.pdf` in a terminal: no new window opens, the
+      existing one comes forward and shows the file.
+- [ ] `Ctrl+W` returns from the reader to the library.
+
+**Sync**
+
+- [ ] **Choose folder** opens on `G:\My Drive` (or your Google Drive folder) when Drive for desktop is installed.
+- [ ] Restart the app: the folder is still connected and no permission prompt appears.
+- [ ] Highlight something. A `<fingerprint>.<device>.glimmark.json` file appears in the folder, and no `.tmp` file stays.
+- [ ] On a second device, highlight the same PDF; while it is open here, the highlight appears within a few seconds.
+- [ ] Disconnect Drive (or rename the folder): the sync chip reports it cannot find the folder, and it recovers when the folder returns.
+
+**Save, print, links**
+
+- [ ] `Ctrl+S` opens the Save As dialog; the saved PDF shows your highlights in another PDF app.
+- [ ] **Download highlights** saves a `.md` file; **Download original** saves the PDF.
+- [ ] `Ctrl+P` opens the print preview showing your PDF with its highlights; printing to "Microsoft Print to PDF" works.
+- [ ] A link to a web page (for example in a PDF) opens in the default browser, not inside Glimmark.
+- [ ] In a release build, `F5`, `Ctrl+R` and `Ctrl+Shift+I` do nothing.
+
+**Scanned PDFs**
+
+- [ ] Open a scanned PDF with the network off: text recognition runs and text becomes selectable.
+
+## What has been verified
+
+Built and exercised on Windows 11 with the GNU Rust toolchain (the MSVC toolchain is what CI uses and is
+the supported setup; it has not been run locally).
+
+- **Automated:** 47 Rust tests (`cargo test`) and 59 TypeScript tests pass.
+- **Built:** `tauri dev`, a debug build, and a release build with the NSIS installer (8.6 MiB, per user).
+- **Installer:** a silent install into a temporary folder created the files, the uninstall entry
+  (publisher, version), the Start menu shortcut and the "Open with" keys, left the `.pdf` default alone,
+  and the uninstaller removed all of it.
+- **Exercised in the running app** (driven through the WebView2 DevTools protocol, see
+  `scripts/windows-cdp.mjs`): the remembered folder is restored at start with no prompt; list, read and
+  write work, a highlight appears as a `<fingerprint>.<device>.glimmark.json` file with no `.tmp` left; a
+  file from another device shows up as a highlight in the open document within seconds; paths, `..`,
+  other file names, files not handed out by the shell and the fs and dialog plugin commands are all
+  refused; the native Open, Choose folder and Save As dialogs open (Save As wrote a file with an accented,
+  sanitized name); a PDF given on the command line opens, and a second start forwards its PDF to the
+  running window; the print preview shows the PDF; window size and position come back after a restart;
+  the title bar follows the dark theme and the window title follows the document; scanned-PDF text
+  recognition runs offline from the app's own origin; `Ctrl+W` and `F11` work.
+
+**Not exercised:** a clean-machine install, an actual Google Drive for desktop folder (a plain local
+folder was used), dragging files from Explorer onto the window, "Open with" from Explorer's menu, the
+`Ctrl+O` and `F5` keys from a physical keyboard, whether the native watcher gets events on a Drive
+virtual drive, the MSVC toolchain, and `cargo fmt` and `clippy` (not installed on the build machine).
+
+## Not done yet
+
+- The installer is unsigned (no code-signing certificate).
+- No automatic updates.
+- No MSI package. The installer is NSIS, which supports per-user installs and the "Open with" entries.

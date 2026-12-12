@@ -7,7 +7,7 @@ glimmark/
 ├─ apps/
 │  ├─ web/        Vite + React PWA (the reference host)
 │  ├─ mobile/     Capacitor shell → Android (APK/AAB)
-│  └─ windows/    Tauri 2 shell → Windows installer (MSI/NSIS)
+│  └─ windows/    Tauri 2 shell → Windows installer (NSIS)
 ├─ packages/
 │  ├─ core/       Pure TypeScript: data model, merge, sync engine, folder storage. No React.
 │  ├─ viewer/     PDF.js wrapper: render pages, text layer, highlight overlay, fingerprinting
@@ -56,7 +56,8 @@ interface FolderAdapter {
 }
 ```
 
-Implementations: `FileSystemAccessFolder` (web and Windows, done), a Storage Access Framework adapter
+Implementations: `FileSystemAccessFolder` (web), a native folder behind Tauri commands (Windows,
+`apps/windows`: the path is remembered, nothing is asked after a restart, writes are atomic), a Storage Access Framework adapter
 (Android, `apps/mobile/src/saf`, written and unit-tested but not yet run on a device), and in-memory fakes
 for tests.
 
@@ -209,4 +210,4 @@ onto the page. The original file is never changed. Print uses the same copy.
 ## CI/CD
 
 GitHub Actions: `pnpm install` → `typecheck`, `test`, web `build`. Release workflows later:
-web → static hosting, Android → signed AAB artifact, Windows → `tauri build` MSI/NSIS artifact.
+web → static hosting, Android → signed AAB artifact, Windows → `tauri build` NSIS artifact (`.github/workflows/windows.yml`).
