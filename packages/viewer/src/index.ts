@@ -3,10 +3,25 @@ import "./viewer.css";
 
 export { DocumentView, type DocumentViewProps } from "./DocumentView";
 export { Thumbnails } from "./Thumbnails";
+export { OcrPages } from "./ocr/pages";
+export { detectScanned, findScannedPages, renderPageForOcr } from "./ocr/pdfOcr";
+export {
+  MIN_TEXT_CHARS,
+  classifyScan,
+  isScannedPage,
+  nextOcrPage,
+  ocrRenderScale,
+  samplePages,
+  type PageProbe,
+  type ScanVerdict,
+} from "./ocr/scan";
+export type { OcrEngine, OcrImage, OcrRecognizeOptions, OcrWord, RawWordBox } from "./ocr/types";
+export { ocrPageText, wordsFromBoxes } from "./ocr/words";
 export {
   findInPdf,
   firstPageSize,
   fitWidthScale,
+  getEmbeddedPageText,
   getOutline,
   getPageText,
   loadPdf,

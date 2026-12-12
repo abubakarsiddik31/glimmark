@@ -1,6 +1,8 @@
 import { findAll } from "@glimmark/core";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { OcrPages } from "./ocr/pages";
+import { ocrPageText } from "./ocr/words";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -13,6 +15,8 @@ export interface LoadedPdf {
   fingerprint: string;
   numPages: number;
   title?: string;
+  /** Text recognized from scanned pages. Find, read aloud and the page views read it from here. */
+  ocr: OcrPages;
 }
 
 export async function loadPdf(data: Uint8Array): Promise<LoadedPdf> {
@@ -22,7 +26,13 @@ export async function loadPdf(data: Uint8Array): Promise<LoadedPdf> {
   if (!fingerprint) throw new Error("PDF has no fingerprint");
   const meta = (await doc.getMetadata().catch(() => undefined))?.info as
     { Title?: string } | undefined;
-  return { doc, fingerprint, numPages: doc.numPages, title: meta?.Title || undefined };
+  return {
+    doc,
+    fingerprint,
+    numPages: doc.numPages,
+    title: meta?.Title || undefined,
+    ocr: new OcrPages(),
+  };
 }
 
 /** Size of the first page in PDF points, as the page itself is oriented. */
@@ -37,10 +47,18 @@ export async function firstPageSize(pdf: LoadedPdf): Promise<{ w: number; h: num
 const textCache = new WeakMap<PDFDocumentProxy, Map<number, Promise<string>>>();
 
 /**
- * The text of a page: its non-empty text runs joined by single spaces. Find and read-aloud both
- * use this, and the on-screen text layer is matched with the same rule so counts agree.
+ * The text of a page: its non-empty text runs (or, for a scanned page that has been recognized,
+ * its words) joined by single spaces. Find and read-aloud both use this, and the on-screen text
+ * layer is matched with the same rule so counts agree.
  */
 export function getPageText(pdf: LoadedPdf, pageNumber: number): Promise<string> {
+  const recognized = pdf.ocr.get(pageNumber);
+  if (recognized) return Promise.resolve(ocrPageText(recognized));
+  return getEmbeddedPageText(pdf, pageNumber);
+}
+
+/** The text PDF.js finds in the page itself: its non-empty text runs joined by single spaces. */
+export function getEmbeddedPageText(pdf: LoadedPdf, pageNumber: number): Promise<string> {
   let pages = textCache.get(pdf.doc);
   if (!pages) textCache.set(pdf.doc, (pages = new Map()));
   let text = pages.get(pageNumber);
