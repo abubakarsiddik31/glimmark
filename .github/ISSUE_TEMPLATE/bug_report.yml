@@ -1,0 +1,51 @@
+name: Bug report
+description: Something is broken or behaves unexpectedly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not attach PDFs or sync-folder files that contain private content.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem.
+      placeholder: |
+        1. Add a PDF
+        2. Select some text
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which app?
+      options:
+        - Web app
+        - Windows app
+        - Android app
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser or OS, and version
+      placeholder: Chrome 140 on Windows 11
+    validations:
+      required: true
+  - type: dropdown
+    id: sync
+    attributes:
+      label: Does it involve folder sync?
+      options:
+        - "No"
+        - "Yes, Google Drive for desktop"
+        - "Yes, another service"
