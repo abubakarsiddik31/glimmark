@@ -1,8 +1,8 @@
 ---
 layout: home
 titleTemplate: false
-title: "Glimmark: open-source PDF highlighter for phone and PC"
-description: "An open-source PDF highlighter for phone and PC. Highlights sync through a folder in your own Google Drive. No account, no server."
+title: "Glimmark: free PDF highlighter for Windows, Mac, Android and web"
+description: "Highlight PDFs and add notes on your phone or PC. Free and open source, with sync through your own Google Drive folder. Download for Windows, Mac or Android, or use the web app."
 head:
   - - link
     - { rel: stylesheet, href: /glimmark/assets/system.css }
@@ -22,5 +22,5 @@ head:
     - { name: page-type, content: software }
   - - script
     - {}
-    - "document.documentElement.classList.add('m-enter','mo-js');document.documentElement.dataset.type='software';document.documentElement.dataset.radius='soft';document.documentElement.dataset.ground='sand';document.documentElement.dataset.buttons='solid';document.documentElement.dataset.motion='';setTimeout(function(){document.documentElement.classList.add('m-enter-done')},700);setTimeout(function(){document.documentElement.classList.add('mo-safe')},2500)"
+    - "document.documentElement.dataset.type='software';document.documentElement.dataset.radius='soft';document.documentElement.dataset.ground='sand';document.documentElement.dataset.buttons='solid';document.documentElement.dataset.motion='off'"
 ---
