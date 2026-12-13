@@ -84,7 +84,7 @@ interface Props {
   onTool(tool: Tool): void;
   onSave(): void;
   onDownloadOriginal(): void;
-  onDownloadHighlights(): void;
+  onDownloadHighlights(format: "md" | "csv" | "json"): void;
   onPrint(): void;
   onFocusMode(): void;
   onTogglePanel(): void;
@@ -291,10 +291,26 @@ export function ReaderToolbar(p: Props) {
             <MenuItem
               onClick={() => {
                 close();
-                p.onDownloadHighlights();
+                p.onDownloadHighlights("md");
               }}
             >
               Download highlights as Markdown
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                close();
+                p.onDownloadHighlights("csv");
+              }}
+            >
+              Download highlights as CSV (spreadsheet)
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                close();
+                p.onDownloadHighlights("json");
+              }}
+            >
+              Download highlights as JSON
             </MenuItem>
           </>
         )}
@@ -389,6 +405,18 @@ export function ReaderToolbar(p: Props) {
               </MenuItem>
               <MenuItem icon={<Download {...ICON} />} onClick={run(p.onSave)}>
                 Save with highlights and drawings
+              </MenuItem>
+              <MenuItem
+                icon={<Download {...ICON} />}
+                onClick={run(() => p.onDownloadHighlights("md"))}
+              >
+                Highlights as Markdown
+              </MenuItem>
+              <MenuItem
+                icon={<Download {...ICON} />}
+                onClick={run(() => p.onDownloadHighlights("csv"))}
+              >
+                Highlights as CSV
               </MenuItem>
               <MenuItem icon={<Printer {...ICON} />} onClick={run(p.onPrint)}>
                 Print

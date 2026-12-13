@@ -8,13 +8,21 @@ import {
   OUT_OF_SPACE,
 } from "./errors";
 import { LibraryScreen, LibrarySkeleton } from "./LibraryScreen";
+import { libraryTags, searchHighlights, toCatalogEntry, withSyncedTags } from "./libraryModel";
 import { loadWithPassword, type AskPassword } from "./loadFlow";
 import { PasswordDialog } from "./PasswordDialog";
 import type { PickedPdf, PlatformAdapter, SyncFolder } from "./platform";
 import { ReaderSkeleton } from "./ReaderSkeleton";
 import { ReaderCrashed } from "./ReaderCrashed";
 import { RenameDialog } from "./RenameDialog";
-import type { CatalogEntry } from "@glimmark/core";
+import { TagsDialog } from "./TagsDialog";
+import {
+  libraryHighlightsToCsv,
+  libraryHighlightsToJson,
+  libraryHighlightsToMarkdown,
+  type CatalogEntry,
+} from "@glimmark/core";
+import { downloadText } from "./exporting";
 import { openStorage, type LibraryEntry, type Storage } from "./storage";
 import { readPref, usePref, writePref } from "./usePref";
 import { SyncManager } from "./sync/SyncManager";
@@ -69,9 +77,15 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [counts, setCounts] = useState<ReadonlyMap<string, number>>();
   const [coverRevision, setCoverRevision] = useState(0);
-  const [reading, setReading] = useState<{ entry: LibraryEntry; pdf: LoadedPdf }>();
+  const [reading, setReading] = useState<{
+    entry: LibraryEntry;
+    pdf: LoadedPdf;
+    /** A mark to select once the reader is up (a highlight search result). */
+    focus?: string;
+  }>();
   const [opening, setOpening] = useState<string>();
   const [renaming, setRenaming] = useState<LibraryEntry>();
+  const [tagging, setTagging] = useState<LibraryEntry>();
   const [password, setPassword] = useState<{
     name: string;
     retry: boolean;
@@ -85,6 +99,8 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
   useEffect(() => {
     entriesRef.current = entries;
   });
+  /** Documents being added right now, so two overlapping adds of one file store it once. */
+  const adding = useRef(new Set<string>());
   /** Entries removed from view whose deletion waits for the chance to undo it to pass. */
   const pending = useRef(new Map<string, LibraryEntry>());
   const position = useRef<{ id: string; page: number; offset: number }>(undefined);
@@ -111,14 +127,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           },
           deviceId,
           Date.now,
-          async () =>
-            (await storage.listLibrary()).map((e) => ({
-              fingerprint: e.id,
-              name: e.name,
-              numPages: e.numPages,
-              page: e.page,
-              openedAt: e.openedAt,
-            })),
+          async () => (await storage.listLibrary()).map(toCatalogEntry),
           {
             read: (id) => storage.getPdf(id),
             enabled: () => readPref(COPY_PDFS_PREF, true),
@@ -212,6 +221,27 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
     [shelf, entries, dismissed],
   );
 
+  // Tags changed on another device since they last changed here replace this device's.
+  useEffect(() => {
+    if (!session) return;
+    const changed = withSyncedTags(entries, shelf);
+    if (changed.length === 0) return;
+    const byId = new Map(changed.map((e) => [e.id, e]));
+    let live = true;
+    // Stored first, shown after: a failed write is simply retried at the next sync.
+    void Promise.all(changed.map((entry) => session.storage.putEntry(entry))).then(
+      () => {
+        if (!live) return;
+        entriesRef.current = entriesRef.current.map((e) => byId.get(e.id) ?? e);
+        setEntries((all) => all.map((e) => byId.get(e.id) ?? e));
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [shelf, entries, session]);
+
   // A document the reader hid and later added here is no longer "elsewhere": forget the hiding, so
   // removing it again lets it come back on the shelf.
   useEffect(() => {
@@ -272,6 +302,47 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
     };
   }, [session, inLibrary, entries]);
 
+  async function exportAllHighlights(format: "md" | "csv" | "json") {
+    if (!session) return;
+    try {
+      const docs = await Promise.all(
+        [...entriesRef.current]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(async (entry) => {
+            const doc = await session.storage.getDoc(entry.id);
+            return doc ? { ...doc, title: entry.name } : undefined;
+          }),
+      );
+      const titled = docs.filter((d) => d !== undefined);
+      const text =
+        format === "csv"
+          ? libraryHighlightsToCsv(titled)
+          : format === "json"
+            ? libraryHighlightsToJson(titled)
+            : libraryHighlightsToMarkdown(titled);
+      await downloadText(text, "Glimmark highlights", format, platform.exporter);
+    } catch {
+      notify.show("Couldn't export the highlights. Try again.", { tone: "error" });
+    }
+  }
+
+  const findHighlights = useCallback(
+    async (query: string) => {
+      if (!session) return [];
+      const docs = await Promise.all(
+        entriesRef.current.map(async (entry) => {
+          const doc = await session.storage.getDoc(entry.id).catch(() => undefined);
+          return doc ? { entry, doc } : undefined;
+        }),
+      );
+      return searchHighlights(
+        query,
+        docs.filter((d) => d !== undefined),
+      );
+    },
+    [session],
+  );
+
   const loadCover = useCallback(
     (id: string) => session?.storage.getThumb(id) ?? Promise.resolve(undefined),
     [session],
@@ -305,7 +376,8 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
   }, []);
 
   const openEntry = useCallback(
-    async (entry: LibraryEntry, ready?: LoadedPdf) => {
+    /** `at` opens at a search hit's page, and selects its mark, instead of where reading stopped. */
+    async (entry: LibraryEntry, ready?: LoadedPdf, at?: { page: number; annotation?: string }) => {
       if (!session) return;
       setOpening(entry.id);
       try {
@@ -329,22 +401,26 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
         // A position saved on another device wins over the one remembered here.
         const doc = await session.storage.getDoc(entry.id).catch(() => undefined);
         const there = doc?.readingPosition;
-        const resume =
-          there && there.deviceId !== session.deviceId && there.page !== entry.page
-            ? there
-            : undefined;
+        const elsewhere = at === undefined && there && there.deviceId !== session.deviceId;
+        const resume = elsewhere && there.page !== entry.page ? there : undefined;
         const opened = {
           ...entry,
           openedAt: Date.now(),
-          ...(there && there.deviceId !== session.deviceId
-            ? { page: there.page, offset: there.offset }
-            : {}),
+          ...(at !== undefined
+            ? { page: at.page, offset: 0 }
+            : elsewhere
+              ? { page: there.page, offset: there.offset }
+              : {}),
         };
         if (resume)
           notify.show(`Continuing on page ${resume.page}, where you stopped on another device.`);
         await session.storage.putEntry(opened).catch(() => undefined);
         setEntries((all) => all.map((e) => (e.id === opened.id ? opened : e)));
-        setReading({ entry: opened, pdf });
+        setReading({
+          entry: opened,
+          pdf,
+          ...(at?.annotation ? { focus: at.annotation } : {}),
+        });
       } catch (error) {
         const kind = (error as PdfLoadError | undefined)?.kind ?? "unknown";
         notify.show(describeLoadError(kind, entry.name), {
@@ -383,6 +459,12 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           pdf = await loadWithPassword(data, viewer!.loadPdf, askPassword(file.name));
           if (!pdf) continue; // cancelled at the password prompt
 
+          if (adding.current.has(pdf.fingerprint)) {
+            // Another add is storing this very file; it lands in the library from there.
+            alreadyThere += 1;
+            void pdf.close();
+            continue;
+          }
           const existing = entriesRef.current.find((e) => e.id === pdf!.fingerprint);
           if (existing) {
             unhide(existing.id);
@@ -400,15 +482,18 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
             page: 1,
             openedAt: Date.now(),
           };
+          adding.current.add(entry.id);
           try {
             await session.storage.putPdf(entry.id, data);
             await session.storage.putEntry(entry);
           } catch (error) {
             await session.storage.removeEntry(entry.id).catch(() => undefined);
             throw error;
+          } finally {
+            adding.current.delete(entry.id);
           }
           entriesRef.current = [...entriesRef.current, entry];
-          setEntries((all) => [...all, entry]);
+          setEntries((all) => (all.some((e) => e.id === entry.id) ? all : [...all, entry]));
           added.push(entry);
           landed = entry;
           void viewer!.renderCover(pdf).then(async (cover) => {
@@ -595,6 +680,23 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
     }
   }
 
+  async function saveTags(entry: LibraryEntry, tags: string[]) {
+    setTagging(undefined);
+    if (!session) return;
+    const current = entriesRef.current.find((e) => e.id === entry.id) ?? entry;
+    const tagged: LibraryEntry = { ...current, tags, tagsAt: Date.now() };
+    if (tags.length === 0) delete tagged.tags;
+    try {
+      await session.storage.putEntry(tagged);
+      entriesRef.current = entriesRef.current.map((e) => (e.id === tagged.id ? tagged : e));
+      setEntries((all) => all.map((e) => (e.id === tagged.id ? tagged : e)));
+      // Publish the change now rather than at the next background sync.
+      if (folder) void session.manager.syncAll();
+    } catch (error) {
+      notify.show(describeStorageError(error, entry.name), { tone: "error" });
+    }
+  }
+
   // --- Sync folder ---------------------------------------------------------------------------
   async function pickFolder() {
     if (!session) return;
@@ -609,6 +711,20 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
         tone: "error",
       });
     }
+  }
+
+  async function stopSyncing() {
+    if (!session) return;
+    try {
+      await platform.forgetSyncFolder?.();
+    } catch {
+      /* the folder is forgotten here either way; at worst it is offered again next start */
+    }
+    session.manager.setFolder(undefined);
+    setFolder(undefined);
+    notify.show(
+      "Syncing stopped. Your PDFs and highlights stay on this device, and the folder keeps what was synced.",
+    );
   }
 
   const reconnect = useCallback(async () => {
@@ -711,6 +827,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
               deviceId={session.deviceId}
               entry={reading.entry}
               pdf={reading.pdf}
+              focusAnnotation={reading.focus}
               folderName={folder?.name}
               createOcrEngine={platform.createOcrEngine}
               exporter={platform.exporter}
@@ -734,6 +851,9 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           folderSyncUnsupported={platform.platform === "web" && !platform.pickSyncFolder}
           onAdd={() => void add()}
           onOpen={(e) => void openEntry(e)}
+          findHighlights={findHighlights}
+          onExportHighlights={(format) => void exportAllHighlights(format)}
+          onOpenAt={(e, hit) => void openEntry(e, undefined, hit)}
           elsewhere={elsewhere}
           canFetchElsewhere={canFetchPdfs}
           copyPdfs={canFetchPdfs ? copyPdfs : undefined}
@@ -742,6 +862,8 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           onOpenElsewhere={(e) => void openElsewhere(e)}
           onDismissElsewhere={(e) => setDismissed([...dismissed, e.fingerprint])}
           onRename={setRenaming}
+          onEditTags={setTagging}
+          onStopSyncing={platform.forgetSyncFolder ? () => void stopSyncing() : undefined}
           onRemove={removeEntry}
           onPickFolder={() => void pickFolder()}
           onReconnect={() => void reconnect()}
@@ -754,6 +876,15 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           name={renaming.name}
           onSubmit={(name) => void rename(renaming, name)}
           onCancel={() => setRenaming(undefined)}
+        />
+      )}
+      {tagging && (
+        <TagsDialog
+          name={tagging.name}
+          tags={tagging.tags ?? []}
+          known={libraryTags(entries)}
+          onSubmit={(tags) => void saveTags(tagging, tags)}
+          onCancel={() => setTagging(undefined)}
         />
       )}
       {password && (

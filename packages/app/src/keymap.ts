@@ -13,6 +13,7 @@ export type KeyAction =
   | { type: "tool"; tool: Exclude<Tool, "select"> }
   | { type: "color"; color: HighlightColor }
   | { type: "help" }
+  | { type: "bookmark" }
   | { type: "escape" };
 
 export interface KeyLike {
@@ -99,6 +100,7 @@ export function resolveKey(e: KeyLike, hasSelection: boolean): KeyAction | undef
 
   const lower = e.key.toLowerCase();
   if (lower === "r") return { type: "rotate", direction: e.shiftKey ? -1 : 1 };
+  if (lower === "b" && !e.shiftKey) return { type: "bookmark" };
   const tool = TOOL_KEYS[lower];
   if (tool && !e.shiftKey) return { type: "tool", tool };
   const color = COLOR_KEYS[e.key];

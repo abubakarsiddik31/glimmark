@@ -19,6 +19,23 @@ export interface CatalogEntry {
   openedAt: number;
   /** Name of a copy of the PDF in the sync folder, when there is one. */
   file?: string;
+  /** The reader's labels for the document. Present (maybe empty) whenever `tagsAt` is. */
+  tags?: string[];
+  /** When the tags last changed, on any device. The newest change wins. */
+  tagsAt?: number;
+}
+
+const MAX_TAGS = 20;
+const MAX_TAG_LENGTH = 40;
+
+/** Tags as read from another device's file: strings only, trimmed, capped. */
+function readTags(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((t): t is string => typeof t === "string")
+    .map((t) => t.trim().slice(0, MAX_TAG_LENGTH))
+    .filter(Boolean)
+    .slice(0, MAX_TAGS);
 }
 
 export interface Catalog {
@@ -63,6 +80,7 @@ export function parseCatalog(text: string): Catalog | undefined {
           page: typeof e.page === "number" ? e.page : 1,
           openedAt: typeof e.openedAt === "number" ? e.openedAt : 0,
           ...(typeof e.file === "string" ? { file: e.file } : {}),
+          ...(typeof e.tagsAt === "number" ? { tags: readTags(e.tags), tagsAt: e.tagsAt } : {}),
         };
       }
     }
@@ -75,7 +93,8 @@ export function parseCatalog(text: string): Catalog | undefined {
 /**
  * Every document any device has, one entry each. Where devices disagree the most recently opened
  * entry wins, but a file name is never lost: if only one device knows where the PDF lives in the
- * folder, that is kept.
+ * folder, that is kept. Tags go their own way: the most recently changed tags win, whichever
+ * device opened the document last.
  */
 export function mergeCatalogs(catalogs: Catalog[]): Map<string, CatalogEntry> {
   const out = new Map<string, CatalogEntry>();
@@ -89,10 +108,30 @@ export function mergeCatalogs(catalogs: Catalog[]): Map<string, CatalogEntry> {
     );
   for (const entry of newestFirst) {
     const seen = out.get(entry.fingerprint);
-    if (!seen) out.set(entry.fingerprint, entry);
-    else if (!seen.file && entry.file) out.set(entry.fingerprint, { ...seen, file: entry.file });
+    if (!seen) {
+      out.set(entry.fingerprint, entry);
+      continue;
+    }
+    let merged = seen;
+    if (!merged.file && entry.file) merged = { ...merged, file: entry.file };
+    if (entry.tagsAt !== undefined && entry.tagsAt > (merged.tagsAt ?? -1)) {
+      merged = { ...merged, tags: entry.tags ?? [], tagsAt: entry.tagsAt };
+    }
+    if (merged !== seen) out.set(entry.fingerprint, merged);
   }
   return out;
+}
+
+/**
+ * The tags to take from another device's entry: only when they were changed after this device's
+ * own (`localAt`, undefined when this device never set any).
+ */
+export function newerTags(
+  localAt: number | undefined,
+  remote: CatalogEntry | undefined,
+): { tags: string[]; tagsAt: number } | undefined {
+  if (remote?.tagsAt === undefined || remote.tagsAt <= (localAt ?? -1)) return undefined;
+  return { tags: remote.tags ?? [], tagsAt: remote.tagsAt };
 }
 
 /** Reads every device's catalog from the folder, and writes this device's own. */
@@ -146,7 +185,9 @@ function sameEntries(a: Record<string, CatalogEntry>, b: Record<string, CatalogE
       x.numPages === y.numPages &&
       x.page === y.page &&
       x.openedAt === y.openedAt &&
-      x.file === y.file
+      x.file === y.file &&
+      x.tagsAt === y.tagsAt &&
+      (x.tags ?? []).join("\n") === (y.tags ?? []).join("\n")
     );
   });
 }

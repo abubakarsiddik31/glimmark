@@ -1,17 +1,27 @@
 import type { CatalogEntry } from "@glimmark/core";
 import {
+  Download,
   EllipsisVertical,
   FolderSync,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { colorToCss } from "@glimmark/core";
+import { useEffect, useId, useMemo, useState } from "react";
 import { BrandMark } from "./BrandMark";
-import { SORT_LABELS, arrangeLibrary, progressOf, type SortKey } from "./libraryModel";
+import {
+  SORT_LABELS,
+  arrangeLibrary,
+  libraryTags,
+  progressOf,
+  type HighlightHit,
+  type SortKey,
+} from "./libraryModel";
 import type { LibraryEntry } from "./storage";
 import type { SyncStatus, UploadState } from "./sync/SyncManager";
 import { describeStatus } from "./sync/useSyncStatus";
@@ -65,14 +75,29 @@ interface Props {
   uploads?: UploadState;
   onOpenElsewhere(entry: CatalogEntry): void;
   onDismissElsewhere(entry: CatalogEntry): void;
+  /** Highlights and notes matching a search, across every document. */
+  findHighlights?(query: string): Promise<HighlightHit[]>;
+  /** Downloads every document's highlights in one file. */
+  onExportHighlights?(format: "md" | "csv" | "json"): void;
+  /** Opens a document at a page (a search hit). */
+  onOpenAt?(entry: LibraryEntry, at: { page: number; annotation: string }): void;
   onAdd(): void;
   onOpen(entry: LibraryEntry): void;
   onRename(entry: LibraryEntry): void;
+  onEditTags?(entry: LibraryEntry): void;
   onRemove(entry: LibraryEntry): void;
   onPickFolder(): void;
   onReconnect(): void;
   onSyncNow(): void;
+  /** Stops syncing with the folder. Everything stays on this device. */
+  onStopSyncing?(): void;
 }
+
+const EXPORTS = [
+  ["md", "All highlights as Markdown"],
+  ["csv", "All highlights as CSV (spreadsheet)"],
+  ["json", "All highlights as JSON"],
+] as const;
 
 export function LibraryScreen({
   entries,
@@ -91,20 +116,52 @@ export function LibraryScreen({
   uploads,
   onOpenElsewhere,
   onDismissElsewhere,
+  findHighlights,
+  onExportHighlights,
+  onOpenAt,
   onAdd,
   onOpen,
   onRename,
+  onEditTags,
   onRemove,
   onPickFolder,
   onReconnect,
   onSyncNow,
+  onStopSyncing,
 }: Props) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = usePref<SortKey>("librarySort", "recent");
   const searchId = useId();
   const sortId = useId();
-  const shown = useMemo(() => arrangeLibrary(entries, query, sort), [entries, query, sort]);
+  const tags = useMemo(() => libraryTags(entries), [entries]);
+  const [tagPref, setTag] = usePref<string>("libraryTag", "");
+  // A tag that no document has any more filters nothing.
+  const tag = tags.some((t) => t.toLocaleLowerCase() === tagPref.toLocaleLowerCase())
+    ? tagPref
+    : "";
+  const shown = useMemo(
+    () => arrangeLibrary(entries, query, sort, tag || undefined),
+    [entries, query, sort, tag],
+  );
   const filtering = query.trim() !== "";
+  const anyHighlights = !!highlightCounts && [...highlightCounts.values()].some((n) => n > 0);
+  const [hits, setHits] = useState<{ query: string; found: HighlightHit[] }>();
+  useEffect(() => {
+    const q = query.trim();
+    if (!q || !findHighlights) return;
+    let live = true;
+    // Wait for a pause in typing: every search reads every document's highlights.
+    const timer = setTimeout(() => {
+      void findHighlights(q)
+        .then((found) => live && setHits({ query: q, found }))
+        .catch(() => live && setHits({ query: q, found: [] }));
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query, findHighlights]);
+  const found = filtering && hits?.query === query.trim() ? hits.found : [];
 
   return (
     <main className="gm-library" aria-busy={opening !== undefined}>
@@ -133,6 +190,7 @@ export function LibraryScreen({
             onPickFolder={onPickFolder}
             onReconnect={onReconnect}
             onSyncNow={onSyncNow}
+            onStopSyncing={onStopSyncing}
           />
         )}
 
@@ -213,7 +271,49 @@ export function LibraryScreen({
                   ))}
                 </select>
               </div>
+              {onExportHighlights && anyHighlights && (
+                <Popover
+                  label="Export all highlights"
+                  icon={<Download {...ICON} />}
+                  text="Export"
+                  align="end"
+                >
+                  {(close) => (
+                    <>
+                      {EXPORTS.map(([format, label]) => (
+                        <MenuItem
+                          key={format}
+                          onClick={() => {
+                            close();
+                            onExportHighlights(format);
+                          }}
+                        >
+                          {label}
+                        </MenuItem>
+                      ))}
+                    </>
+                  )}
+                </Popover>
+              )}
             </div>
+
+            {tags.length > 0 && (
+              <div className="gm-tag-filter" role="group" aria-label="Show documents tagged">
+                <button className="gm-tag" aria-pressed={!tag} onClick={() => setTag("")}>
+                  All
+                </button>
+                {tags.map((t) => (
+                  <button
+                    key={t}
+                    className="gm-tag"
+                    aria-pressed={t === tag}
+                    onClick={() => setTag(t === tag ? "" : t)}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <p className="gm-sr" role="status">
               {filtering
@@ -221,7 +321,7 @@ export function LibraryScreen({
                 : ""}
             </p>
 
-            {shown.length === 0 ? (
+            {shown.length === 0 && found.length > 0 ? null : shown.length === 0 ? (
               <div className="gm-empty gm-empty-small">
                 <h2>No documents match “{query.trim()}”</h2>
                 <p>Check the spelling, or try a shorter search.</p>
@@ -240,6 +340,7 @@ export function LibraryScreen({
                     localOnly={!!uploads?.checked && !uploads.copied.has(entry.id)}
                     onOpen={onOpen}
                     onRename={onRename}
+                    onEditTags={onEditTags}
                     onRemove={(removed) => {
                       // The card is about to vanish with the keyboard focus on it: hand the
                       // focus to a neighbour (or the search box) so nobody loses their place.
@@ -259,6 +360,31 @@ export function LibraryScreen({
                 ))}
               </ul>
             )}
+          </section>
+        )}
+
+        {found.length > 0 && onOpenAt && (
+          <section className="gm-hits" aria-label="In your highlights">
+            <h2>In your highlights</h2>
+            <ul>
+              {found.map((hit) => (
+                <li key={`${hit.entry.id}-${hit.annotationId}`}>
+                  <button
+                    className="gm-hit"
+                    style={{ ["--c" as string]: colorToCss(hit.color) }}
+                    onClick={() =>
+                      onOpenAt(hit.entry, { page: hit.page, annotation: hit.annotationId })
+                    }
+                  >
+                    <span className="gm-hit-where">
+                      {hit.entry.name} · page {hit.page}
+                    </span>
+                    {hit.quote && <q>{hit.quote}</q>}
+                    {hit.note && <span className="gm-hit-note">{hit.note}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
@@ -316,6 +442,7 @@ function Card({
   localOnly,
   onOpen,
   onRename,
+  onEditTags,
   onRemove,
 }: {
   entry: LibraryEntry;
@@ -327,6 +454,7 @@ function Card({
   localOnly?: boolean;
   onOpen(entry: LibraryEntry): void;
   onRename(entry: LibraryEntry): void;
+  onEditTags?(entry: LibraryEntry): void;
   onRemove(entry: LibraryEntry): void;
 }) {
   const cover = useCoverUrl(entry.id, loadCover, coverRevision);
@@ -375,6 +503,15 @@ function Card({
               Only on this device
             </span>
           )}
+          {entry.tags && entry.tags.length > 0 && (
+            <span className="gm-card-tags">
+              {entry.tags.map((t) => (
+                <span key={t} className="gm-tag gm-tag-small">
+                  {t}
+                </span>
+              ))}
+            </span>
+          )}
         </span>
       </button>
       <Popover
@@ -395,6 +532,17 @@ function Card({
             >
               Rename
             </MenuItem>
+            {onEditTags && (
+              <MenuItem
+                icon={<Tag {...ICON} />}
+                onClick={() => {
+                  close();
+                  onEditTags(entry);
+                }}
+              >
+                Tags…
+              </MenuItem>
+            )}
             <MenuItem
               icon={<Trash2 {...ICON} />}
               danger
@@ -421,6 +569,7 @@ function SyncCard({
   onPickFolder,
   onReconnect,
   onSyncNow,
+  onStopSyncing,
 }: {
   folderName?: string;
   status: SyncStatus;
@@ -430,6 +579,7 @@ function SyncCard({
   onPickFolder(): void;
   onReconnect(): void;
   onSyncNow(): void;
+  onStopSyncing?(): void;
 }) {
   const broken = status.kind === "error";
   return (
@@ -457,6 +607,11 @@ function SyncCard({
             Reconnect
           </button>
           <button onClick={onPickFolder}>Choose another</button>
+          {onStopSyncing && (
+            <button className="gm-ghost" onClick={onStopSyncing}>
+              Stop syncing
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -476,6 +631,11 @@ function SyncCard({
           >
             {!folderName ? "Choose folder" : broken ? "Choose another" : "Change"}
           </button>
+          {folderName && onStopSyncing && (
+            <button className="gm-ghost" onClick={onStopSyncing}>
+              Stop syncing
+            </button>
+          )}
         </>
       )}
       {folderName && copyPdfs !== undefined && onCopyPdfs && (

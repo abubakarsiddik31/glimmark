@@ -4,6 +4,7 @@ import {
   catalogFileName,
   isCatalogFile,
   mergeCatalogs,
+  newerTags,
   parseCatalog,
   type Catalog,
   type CatalogEntry,
@@ -137,5 +138,49 @@ describe("FolderCatalog", () => {
       JSON.stringify({ version: 1, deviceId: "pc", entries: { z: entry("z") } }),
     );
     expect((await new FolderCatalog(folder, "phone").read()).has("z")).toBe(true);
+  });
+});
+
+describe("tags in the catalog", () => {
+  const cat = (deviceId: string, ...entries: CatalogEntry[]): Catalog => ({
+    version: 1,
+    deviceId,
+    entries: Object.fromEntries(entries.map((e) => [e.fingerprint, e])),
+  });
+
+  it("are read only with their change time, and cleaned", () => {
+    const text = (e: object) => JSON.stringify(cat("d", e as CatalogEntry));
+    const withTime = parseCatalog(
+      text(entry("a", { tags: [" work ", 3, ""] as never, tagsAt: 5 })),
+    );
+    expect(withTime?.entries.a).toMatchObject({ tags: ["work"], tagsAt: 5 });
+    const without = parseCatalog(text(entry("a", { tags: ["work"] })));
+    expect(without?.entries.a).not.toHaveProperty("tags");
+  });
+
+  it("merge newest change first, whichever device opened the document last", () => {
+    const merged = mergeCatalogs([
+      cat("pc", entry("a", { openedAt: 900, tags: ["old"], tagsAt: 1 })),
+      cat("phone", entry("a", { openedAt: 100, tags: [], tagsAt: 2 })),
+      cat("tablet", entry("a", { openedAt: 500 })),
+    ]).get("a");
+    expect(merged).toMatchObject({ openedAt: 900, tags: [], tagsAt: 2 });
+  });
+
+  it("are taken only when changed after this device's own", () => {
+    const remote = entry("a", { tags: ["x"], tagsAt: 10 });
+    expect(newerTags(undefined, remote)).toEqual({ tags: ["x"], tagsAt: 10 });
+    expect(newerTags(9, remote)).toEqual({ tags: ["x"], tagsAt: 10 });
+    expect(newerTags(10, remote)).toBeUndefined();
+    expect(newerTags(undefined, entry("a"))).toBeUndefined();
+    expect(newerTags(undefined, undefined)).toBeUndefined();
+  });
+
+  it("rewrite the catalog when only the tags changed", async () => {
+    const folder = new Mem();
+    const catalog = new FolderCatalog(folder, "pc");
+    expect(await catalog.write([entry("a", { tags: ["x"], tagsAt: 1 })])).toBe(true);
+    expect(await catalog.write([entry("a", { tags: ["x"], tagsAt: 1 })])).toBe(false);
+    expect(await catalog.write([entry("a", { tags: ["y"], tagsAt: 2 })])).toBe(true);
   });
 });

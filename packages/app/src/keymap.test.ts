@@ -37,6 +37,11 @@ describe("tools and view", () => {
     expect(plain("e")).toEqual({ type: "tool", tool: "erase" });
   });
 
+  it("bookmarks the page with B", () => {
+    expect(plain("b")).toEqual({ type: "bookmark" });
+    expect(plain("B")).toEqual({ type: "bookmark" });
+  });
+
   it("rotates with R, the other way with Shift+R", () => {
     expect(plain("r")).toEqual({ type: "rotate", direction: 1 });
     expect(resolveKey(key("R", { shiftKey: true }), false)).toEqual({

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   activeAnnotations,
   addAnnotation,
+  highlightsToCsv,
+  highlightsToJson,
   highlightsToMarkdown,
+  libraryHighlightsToCsv,
+  libraryHighlightsToJson,
+  libraryHighlightsToMarkdown,
   liveAnnotations,
   normalizeRects,
   removeAnnotation,
@@ -240,5 +245,70 @@ describe("queries and export", () => {
     d = addAnnotation(d, { id: "gone", ...base, page: 2 }, "pc", 3);
     d = removeAnnotation(d, "gone", "pc", 4);
     expect(liveAnnotations(d.annotations).map((a) => a.id)).toEqual(["early", "late"]);
+  });
+});
+
+describe("CSV and JSON export", () => {
+  const base = emptyDoc("fp", "Book");
+  let doc = addAnnotation(
+    base,
+    { id: "b", page: 4, rects: [], quote: 'He said "hi",\nthen left', color: "yellow" },
+    "pc",
+    Date.UTC(2026, 0, 2),
+  );
+  doc = addAnnotation(
+    doc,
+    { id: "a", page: 1, rects: [], quote: "=SUM(A1)", color: "blue" },
+    "pc",
+    Date.UTC(2026, 0, 1),
+  );
+  doc = updateAnnotation(doc, "a", { note: "formula-looking" }, "pc", Date.UTC(2026, 0, 3));
+
+  it("writes CSV in page order, quoting and defusing cells", () => {
+    const lines = highlightsToCsv(doc).split("\r\n");
+    expect(lines[0]).toBe("page,kind,color,text,note,created,updated");
+    expect(lines[1]).toBe(
+      "1,highlight,blue,'=SUM(A1),formula-looking,2026-01-01T00:00:00.000Z,2026-01-03T00:00:00.000Z",
+    );
+    expect(lines[2]).toContain('"He said ""hi"", then left"');
+    expect(lines.at(-1)).toBe("");
+  });
+
+  it("writes JSON with the title and one object per mark", () => {
+    const parsed = JSON.parse(highlightsToJson(doc));
+    expect(parsed.title).toBe("Book");
+    expect(parsed.highlights.map((h: { page: number }) => h.page)).toEqual([1, 4]);
+    expect(parsed.highlights[0]).toMatchObject({ kind: "highlight", note: "formula-looking" });
+  });
+});
+
+describe("whole-library export", () => {
+  const book = (fp: string, title: string, quote?: string) => {
+    const doc = emptyDoc(fp, title);
+    return quote
+      ? addAnnotation(doc, { id: `${fp}-1`, page: 2, rects: [], quote, color: "pink" }, "pc", 1)
+      : doc;
+  };
+  const docs = [
+    book("a", "Novel", "First line"),
+    book("b", "Empty"),
+    book("c", "Paper", "@result"),
+  ];
+
+  it("puts each mark on a row with its document's title", () => {
+    const lines = libraryHighlightsToCsv(docs).split("\r\n");
+    expect(lines[0]).toBe("document,page,kind,color,text,note,created,updated");
+    expect(lines[1]).toMatch(/^Novel,2,highlight,pink,First line,,/);
+    expect(lines[2]).toMatch(/^Paper,2,highlight,pink,'@result,,/);
+    expect(lines).toHaveLength(4);
+  });
+
+  it("lists documents that have marks in JSON and Markdown", () => {
+    const parsed = JSON.parse(libraryHighlightsToJson(docs));
+    expect(parsed.documents.map((d: { title: string }) => d.title)).toEqual(["Novel", "Paper"]);
+    const md = libraryHighlightsToMarkdown(docs);
+    expect(md.startsWith("# Highlights\n\n## Novel\n")).toBe(true);
+    expect(md).toContain("## Paper");
+    expect(md).not.toContain("Empty");
   });
 });
