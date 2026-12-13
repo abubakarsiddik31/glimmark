@@ -1,13 +1,13 @@
 ---
 title: Changelog
-description: What has changed in Glimmark. Nothing has been released yet, so this lists what is in the repository today.
+description: What has changed in Glimmark, release by release.
 ---
 
 # Changelog
 
-Glimmark has not made a release yet. Until it does, this page lists what the repository contains.
+## 0.1.0
 
-## Unreleased
+The first release. Downloads for Windows (installer), macOS (Apple Silicon disk image) and Android (APK) are on the [releases page](https://github.com/abubakarsiddik31/glimmark/releases/latest) and on the home page, which picks the right one for your device. None of the builds is code-signed yet. What it contains:
 
 **Web app**
 

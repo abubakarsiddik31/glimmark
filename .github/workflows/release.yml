@@ -1,0 +1,132 @@
+name: Release
+
+# Pushing a tag like v0.1.0 builds every app and publishes them on a GitHub release under fixed
+# file names, so the download buttons on the site can point at
+# https://github.com/abubakarsiddik31/glimmark/releases/latest/download/<name> without knowing the version.
+# Run it by hand (workflow_dispatch) to test the builds; that attaches nothing to a release.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/windows/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @glimmark/windows tauri build
+      - name: Name the installer
+        shell: bash
+        run: |
+          mkdir out
+          cp apps/windows/src-tauri/target/release/bundle/nsis/*.exe out/Glimmark-windows-x64-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: out/*
+          if-no-files-found: error
+
+  macos:
+    # Apple Silicon. Intel Macs can build from source (see apps/windows/README.md).
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/windows/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @glimmark/windows tauri build
+      - name: Name the disk image
+        run: |
+          mkdir out
+          cp apps/windows/src-tauri/target/release/bundle/dmg/*.dmg out/Glimmark-macos-arm64.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: out/*
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: apps/mobile/android
+          cache-read-only: true
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          pnpm --filter @glimmark/mobile build
+          pnpm --filter @glimmark/mobile exec cap sync android
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      # There is no release signing key, so this is the debug-signed APK: it installs on any phone
+      # that allows apps from outside the Play Store.
+      - name: Build the APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+      - name: Name the APK
+        run: |
+          mkdir out
+          cp apps/mobile/android/app/build/outputs/apk/debug/*.apk out/Glimmark-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: out/*
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: out
+      - name: Checksums
+        working-directory: out
+        run: sha256sum Glimmark-* > SHA256SUMS.txt
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* \
+            --title "Glimmark ${GITHUB_REF_NAME#v}" \
+            --generate-notes

@@ -7,11 +7,33 @@ const shortcuts = "/reference/keyboard-shortcuts";
 /** A file in docs/public. VitePress does not add the base path to `head` links. */
 const file = (name: string) => `${base}${name}`;
 
+/** The home page's structured data: what Glimmark is, and where it can be downloaded. */
+function structuredData() {
+  const releases = `${repo}/releases/latest`;
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Glimmark",
+    url: site,
+    description:
+      "A free, open-source PDF highlighter and reader. Highlights and notes sync through a folder in your own Google Drive.",
+    applicationCategory: "ProductivityApplication",
+    operatingSystem: "Windows, macOS, Android, Web",
+    softwareVersion: "0.1.0",
+    license: "https://opensource.org/license/mit",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    downloadUrl: releases,
+    codeRepository: repo,
+    author: { "@type": "Person", name: "Abu Bakar Siddik" },
+  };
+}
+
 export default defineConfig({
   lang: "en-US",
   title: "Glimmark",
   description:
-    "An open-source PDF highlighter for phone and PC. Highlights sync through a folder in your own Google Drive. No account, no server.",
+    "Highlight PDFs and add notes on your phone or PC. Free and open source, with sync through your own Google Drive folder. No account needed.",
   // A project page: every URL and asset sits under /glimmark/.
   base,
   cleanUrls: true,
@@ -42,6 +64,17 @@ export default defineConfig({
       },
     ],
     ["meta", { name: "twitter:card", content: "summary_large_image" }],
+    ["meta", { property: "og:locale", content: "en_US" }],
+    ["meta", { name: "robots", content: "index, follow, max-image-preview:large" }],
+    [
+      "meta",
+      {
+        name: "keywords",
+        content:
+          "PDF highlighter, highlight PDF, PDF notes, PDF reader, Google Drive sync, open source, Windows, Mac, Android",
+      },
+    ],
+    ["script", { type: "application/ld+json" }, JSON.stringify(structuredData())],
   ],
 
   themeConfig: {

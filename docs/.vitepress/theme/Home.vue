@@ -4,7 +4,7 @@
  * siblings, linked by docs/index.md). The kit's scripts are plain files that start once per
  * document, so they load here after the page has mounted.
  */
-import { onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
 import GmIcon from "./home/GmIcon.vue";
 import GmReader from "./home/GmReader.vue";
@@ -12,6 +12,62 @@ import "./home.css";
 
 const repo = "https://github.com/abubakarsiddik31/glimmark";
 const to = (path: string) => withBase(path);
+
+/**
+ * Downloads. Every release publishes the same file names, so these links always reach the newest
+ * version. The page is built once with no operating system (the build cannot know the visitor's);
+ * after it mounts, the visitor's system picks the main button.
+ */
+type Os = "windows" | "macos" | "android" | "ios" | "linux" | "other";
+const latest = `${repo}/releases/latest`;
+const downloads = [
+  {
+    os: "windows" as const,
+    name: "Windows",
+    note: "Windows 10 and 11, 64-bit",
+    file: "Glimmark-windows-x64-setup.exe",
+    kind: "Installer (.exe)",
+    icon: "/assets/icons/ui-laptop.svg",
+  },
+  {
+    os: "macos" as const,
+    name: "macOS",
+    note: "Apple Silicon, macOS 11 or later",
+    file: "Glimmark-macos-arm64.dmg",
+    kind: "Disk image (.dmg)",
+    icon: "/assets/icons/ui-laptop.svg",
+  },
+  {
+    os: "android" as const,
+    name: "Android",
+    note: "Open with Glimmark, OCR built in",
+    file: "Glimmark-android.apk",
+    kind: "APK",
+    icon: "/assets/icons/ui-smartphone.svg",
+  },
+];
+const detected = ref<Os | null>(null);
+const current = computed(() => downloads.find((d) => d.os === detected.value) ?? null);
+const fileUrl = (file: string) => `${latest}/download/${file}`;
+const heroLink = computed(() => (current.value ? fileUrl(current.value.file) : "#download"));
+const heroLabel = computed(() =>
+  current.value ? `Download for ${current.value.name}` : "Download",
+);
+
+function detectOs(): Os {
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const ua = navigator.userAgent;
+  const hint = (nav.userAgentData?.platform ?? navigator.platform ?? "").toLowerCase();
+  if (/android/i.test(ua)) return "android";
+  // iPadOS reports itself as a Mac, but a Mac has no touch screen.
+  if (/iphone|ipad|ipod/i.test(ua) || (/mac/.test(hint) && navigator.maxTouchPoints > 1)) {
+    return "ios";
+  }
+  if (/win/.test(hint) || /windows/i.test(ua)) return "windows";
+  if (/mac/.test(hint) || /mac os x/i.test(ua)) return "macos";
+  if (/linux|cros/.test(hint) || /linux|cros/i.test(ua)) return "linux";
+  return "other";
+}
 
 function toggleTheme() {
   const dark = document.documentElement.classList.toggle("dark");
@@ -23,12 +79,8 @@ function toggleTheme() {
 }
 
 onMounted(() => {
-  for (const src of [
-    "assets/system.js",
-    "assets/motion/motion.js",
-    "assets/layout/layout.js",
-    "assets/moments/moments.js",
-  ]) {
+  detected.value = detectOs();
+  for (const src of ["assets/system.js"]) {
     const script = document.createElement("script");
     script.type = "module";
     script.src = withBase(`/${src}`);
@@ -48,6 +100,7 @@ onMounted(() => {
         <nav class="nav__links" aria-label="Main">
           <div class="nav__item"><a class="nav__link" href="#features">Features</a></div>
           <div class="nav__item"><a class="nav__link" href="#sync">How sync works</a></div>
+          <div class="nav__item"><a class="nav__link" href="#download">Download</a></div>
           <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
           <div class="nav__item">
             <a class="nav__link" :href="to('/guide/getting-started')">Docs</a>
@@ -83,19 +136,20 @@ onMounted(() => {
     </header>
 
     <main id="top">
-      <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+      <section class="hero hero--collage" aria-labelledby="hero-h">
         <div class="wrap">
           <div class="hero-text grid hero__grid">
             <div class="hero__text span-5">
-              <h1 id="hero-h">Highlight PDFs on your phone, see them on your PC</h1>
+              <h1 id="hero-h">Highlight a PDF on your phone, pick it up on your PC</h1>
               <p class="hero__lead">
-                Glimmark saves your highlights and notes as small files in a folder in your own
-                Google Drive, so every device shows the same marks. No account, no server, no API
-                keys.
+                Glimmark is a free PDF reader and highlighter. Your highlights and notes are saved
+                as small files in a folder in your own Google Drive, so your phone and your PC
+                always show the same marks. There is nothing to sign up for.
               </p>
               <div class="btn-row">
-                <a class="btn btn--primary" href="#start"
-                  >Run it from source<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+                <a class="btn btn--primary" :href="heroLink"
+                  >{{ heroLabel
+                  }}<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
                     <path class="m-arrow__stem" d="M1 6h8" />
                     <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" /></svg
                 ></a>
@@ -105,8 +159,8 @@ onMounted(() => {
                 <a class="btn btn--secondary" href="#sync">See how sync works</a>
               </div>
               <p class="hero__proof">
-                Free and open source, MIT licensed. The web app works today. Android and Windows
-                apps are in testing.
+                Free and open source, MIT licensed. Version 0.1.0 for Windows, macOS and Android,
+                and a web app that needs no install.
               </p>
             </div>
             <div
@@ -455,15 +509,86 @@ onMounted(() => {
             </div>
             <div class="faq__item">
               <h3>What does it cost?</h3>
-              <p>Nothing. It is open source under the MIT license and has no server to pay for.</p>
+              <p>
+                Nothing, and it never will. Glimmark is open source under the MIT license and has no
+                server to pay for.
+              </p>
             </div>
             <div class="faq__item">
               <h3>Can I download it today?</h3>
               <p>
-                Not yet. The web app works and runs from source. The Android and Windows apps are
-                built and still being tested.
+                Yes. Version 0.1.0 is out for Windows, macOS and Android, and the web app runs in
+                the browser. The downloads are not code-signed, so the first launch needs one extra
+                click; the steps are in the download section.
               </p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="download" aria-labelledby="download-h">
+        <div class="wrap grid grid--top">
+          <div class="span-5">
+            <div class="section-head">
+              <h2 id="download-h">
+                Download Glimmark.
+                <span class="muted">Version 0.1.0, free, no account.</span>
+              </h2>
+            </div>
+            <p v-if="detected === 'ios'" class="muted">
+              There is no iPhone or iPad app yet. Open the web app in Safari and add it to your Home
+              Screen.
+            </p>
+            <p v-else-if="detected === 'linux' || detected === 'other'" class="muted">
+              There is no Linux build yet. Use the web app in Chrome or Edge, or run it from source
+              below.
+            </p>
+            <p v-else-if="current" class="muted">
+              Here is the one that fits your device. The others are on the right if you need them.
+            </p>
+            <div class="btn-row">
+              <a v-if="current" class="btn btn--primary" :href="heroLink">{{ heroLabel }}</a>
+              <a class="btn btn--secondary" :href="to('/app/')" target="_blank" rel="noopener"
+                >Open the web app</a
+              >
+            </div>
+            <p class="muted gm-dl-note">
+              These builds are not code-signed. Windows may say "Windows protected your PC": choose
+              More info, then Run anyway. On a Mac, Control-click the app, choose Open, and confirm.
+              On Android, allow installs from your browser when asked. Checksums are on the
+              <a :href="latest">release page</a>.
+            </p>
+          </div>
+          <div class="span-6 start-7">
+            <ul class="rows gm-platforms gm-downloads">
+              <li v-for="d in downloads" :key="d.os" :class="{ 'is-current': d.os === detected }">
+                <span class="rows__name"
+                  ><img class="gm-plat" :src="to(d.icon)" alt="" />{{ d.name
+                  }}<small>{{ d.note }}</small></span
+                >
+                <a class="btn btn--secondary btn--sm" :href="fileUrl(d.file)"
+                  >{{ d.kind }}<span class="gm-sr"> for {{ d.name }}</span></a
+                >
+              </li>
+              <li>
+                <span class="rows__name"
+                  ><img class="gm-plat" :src="to('/assets/icons/ui-globe.svg')" alt="" />Web<small
+                    >Chrome, Edge, Safari and others</small
+                  ></span
+                >
+                <a
+                  class="btn btn--secondary btn--sm"
+                  :href="to('/app/')"
+                  target="_blank"
+                  rel="noopener"
+                  >Open</a
+                >
+              </li>
+            </ul>
+            <p class="muted gm-dl-note">
+              Intel Macs and Linux: use the web app, or <a href="#start">build from source</a>. All
+              versions are on the <a :href="latest">releases page</a>.
+            </p>
           </div>
         </div>
       </section>
@@ -507,7 +632,17 @@ onMounted(() => {
                     alt=""
                   />Windows<small>Native sync folder, installer</small></span
                 >
-                <span class="rows__value">Testing</span>
+                <span class="rows__value">0.1.0</span>
+              </li>
+              <li>
+                <span class="rows__name"
+                  ><img
+                    class="gm-plat"
+                    :src="to('/assets/icons/ui-laptop.svg')"
+                    alt=""
+                  />macOS<small>Apple Silicon, native sync folder</small></span
+                >
+                <span class="rows__value">0.1.0</span>
               </li>
               <li>
                 <span class="rows__name"
@@ -517,7 +652,7 @@ onMounted(() => {
                     alt=""
                   />Android<small>Open with Glimmark, OCR built in</small></span
                 >
-                <span class="rows__value">Testing</span>
+                <span class="rows__value">0.1.0</span>
               </li>
             </ul>
           </div>
@@ -529,11 +664,12 @@ onMounted(() => {
       <div class="wrap">
         <div class="closing__cta close--type">
           <div class="section-head">
-            <h2 id="close-h">Try Glimmark on your own PDFs</h2>
-            <p class="t-small muted">Free, open source and private by design.</p>
+            <h2 id="close-h">Ready to try it on your own PDFs?</h2>
+            <p class="t-small muted">Free, open source and private. Your files stay yours.</p>
           </div>
-          <a class="btn btn--primary btn--xl btn--wide" href="#start"
-            >Run it from source<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+          <a class="btn btn--primary btn--xl btn--wide" :href="heroLink"
+            >{{ heroLabel
+            }}<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
               <path class="m-arrow__stem" d="M1 6h8" />
               <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" /></svg
           ></a>

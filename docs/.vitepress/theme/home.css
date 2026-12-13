@@ -1093,3 +1093,24 @@ html.dark .gm-piece {
 html.dark .gm-plat {
   filter: invert(1);
 }
+
+/* ---------------------------------------------------------------- downloads */
+.gm-downloads li {
+  align-items: center;
+}
+.gm-downloads li.is-current {
+  background: var(--surface);
+  border-radius: 8px;
+}
+.gm-dl-note {
+  margin-top: var(--s-5);
+  font-size: var(--t-small);
+}
+.gm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

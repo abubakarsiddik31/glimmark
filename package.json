@@ -1,7 +1,7 @@
 {
   "name": "glimmark",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Highlight PDFs on any device; highlights sync through your own Google Drive.",
   "packageManager": "pnpm@10.11.0",
   "engines": {
