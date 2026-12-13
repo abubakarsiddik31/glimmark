@@ -16,14 +16,14 @@ import {
 } from "./ui";
 
 // Seconds of narration per scene, plus a short rest before the next one.
-const VOICE = [7.08, 7.84, 7.0, 7.31, 5.97, 6.7, 4.64, 5.43];
+const VOICE = [4.83, 10.57, 5.98, 7.31, 5.97, 9.22, 4.64, 5.43];
 const LINES = [
-  "I read a lot of PDFs, but never on just one device. My PC, my Mac, a tablet, and sometimes my phone.",
-  "I highlight to keep track, and to revise the important parts later. But my marks stayed stuck on whichever device I happened to use.",
-  "So I built Glimmark. It's free, open source, and works on Windows, Mac, Android, and in your browser.",
+  "Do you read PDFs on more than one device, and lose your highlights between them?",
+  "I did. I read on my PC, my Mac, a tablet, and my phone, and my highlights stayed on whichever device I used. So I built Glimmark.",
+  "It's free, open source, and works on Windows, Mac, Android, and in your browser.",
   "Installing is simple. Open the Glimmark website, and the page picks the right download for your device. Run it, and you're ready.",
   "Add a PDF, select some text, and pick a color. You can add a note to any highlight, too.",
-  "To sync, choose one folder inside Google Drive. That's all. No account to create, and no server.",
+  "To sync, install a folder sync app like Google Drive for desktop, then choose one folder in it. Glimmark needs no account and no server.",
   "Now open the same PDF on your phone, and every highlight is already there.",
 ];
 const FPS = 30;
@@ -67,7 +67,10 @@ const Device: React.FC<{ label: string; kind: "pc" | "mac" | "tablet" | "phone" 
 
 const SceneDevices: React.FC = () => (
   <AbsoluteFill style={{ background: BG, alignItems: "center", justifyContent: "center" }}>
-    <div style={{ display: "flex", gap: 110, marginTop: -90, alignItems: "flex-end" }}>
+    <div style={{ position: "absolute", top: 90 }}>
+      <Title size={84}>Lose your highlights between devices?</Title>
+    </div>
+    <div style={{ display: "flex", gap: 110, marginTop: 20, alignItems: "flex-end" }}>
       <Device label="PC" kind="pc" />
       <Device label="Mac" kind="mac" />
       <Device label="Tablet" kind="tablet" />
@@ -151,8 +154,35 @@ const SceneUse: React.FC = () => (
 const SceneSync: React.FC = () => (
   <AbsoluteFill style={{ background: BG }}>
     <Shot src="shots/app-empty.png" scale={0.68} y={-90}>
-      <Ring left={1452} top={144} width={202} height={66} from={30} />
+      <Ring left={1452} top={144} width={202} height={66} from={170} />
     </Shot>
+    <Sequence from={15} durationInFrames={150}>
+      <div
+        style={{
+          position: "absolute",
+          top: 60,
+          left: 0,
+          right: 0,
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
+        <div
+          style={{
+            fontFamily: FONT,
+            fontSize: 44,
+            fontWeight: 600,
+            color: INK,
+            background: "#fff",
+            border: `3px solid ${ACCENT}`,
+            borderRadius: 999,
+            padding: "14px 36px",
+          }}
+        >
+          First: install Google Drive for desktop (or Dropbox, OneDrive)
+        </div>
+      </div>
+    </Sequence>
   </AbsoluteFill>
 );
 
