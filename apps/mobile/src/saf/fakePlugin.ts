@@ -109,6 +109,16 @@ export class FakeSaf implements GlimmarkSafPlugin {
     this.saves.set(handle, []);
     return { handle };
   }
+  async deleteFolderFile({ name }: { uri: string; name: string }) {
+    this.calls.push(`deleteFolderFile:${name}`);
+    this.maybeFail();
+    for (const [id, entry] of this.files) {
+      if (entry.file.name === name) {
+        this.files.delete(id);
+        this.binary.delete(id);
+      }
+    }
+  }
   async pickPdfs() {
     this.calls.push("pickPdfs");
     return { files: this.pdfs };

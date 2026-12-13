@@ -172,3 +172,14 @@ describe("PDF copies in the native folder", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("removing PDF copies", () => {
+  it("sends only copy names to the shell", async () => {
+    const { native, calls } = fakeNative({ folder_remove: () => undefined });
+    const folder = createNativeFolder(native);
+    await folder.remove!("pdf.abc.glimmark.pdf");
+    expect(calls).toEqual([{ command: "folder_remove", args: { name: "pdf.abc.glimmark.pdf" } }]);
+    await expect(folder.remove!("a.dev.glimmark.json")).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+});

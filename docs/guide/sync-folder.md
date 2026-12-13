@@ -43,12 +43,17 @@ devices**: choose **Open** and your highlights and place are already waiting. Se
 
 To make **Open** work on a device that never had the PDF, Glimmark keeps one copy of each PDF in the
 folder, named `pdf.<pdf-fingerprint>.glimmark.pdf`. The first device that has a PDF uploads it; the
-others see it is already there. PDFs over 200 MB stay on the device they were added on.
+others see it is already there. Uploads run in the background, so they never hold up your highlights;
+the sync card shows how many are left, and a PDF that has no copy yet says **Only on this device**.
+PDFs over 200 MB (100 MB on Android) stay on the device they were added on.
 
 The copies use space in your Google Drive. To keep PDFs out of the folder, untick **Keep a copy of
 each PDF here** on the sync card: nothing new is uploaded, copies already there stay, and on your
-other devices **Open** becomes **Add PDF** for documents without a copy. Removing a PDF from your
-library does not delete its copy, since another device may still use it.
+other devices **Open** becomes **Add PDF** for documents without a copy.
+
+When you remove a PDF from your library on every device, its copy is deleted from the folder a week
+later. The wait is there because a sync service can deliver a new copy before the list that says which
+device it belongs to.
 
 ## When it syncs
 

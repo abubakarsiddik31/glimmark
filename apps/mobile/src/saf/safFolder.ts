@@ -1,7 +1,7 @@
 import type { FolderAdapter } from "@glimmark/core";
 import type { GlimmarkSafPlugin, SafFile } from "./api";
 import { CHUNK_BYTES } from "./base64";
-import { toSafError } from "./errors";
+import { SafError, toSafError } from "./errors";
 import { pump } from "./exporter";
 import { PDF_MIME, assertFolderFileName } from "./names";
 import { drainStream } from "./pdfFiles";
@@ -17,8 +17,15 @@ type FolderPlugin = Pick<GlimmarkSafPlugin, "listFiles" | "readFile" | "writeFil
       | "writeOutput"
       | "finishOutput"
       | "abortOutput"
+      | "deleteFolderFile"
     >
   >;
+
+/**
+ * Largest PDF copy moved through the bridge. Every byte crosses as base64 and the whole PDF sits in
+ * the WebView's memory, so phones get a lower limit than the 200 MB the other hosts allow.
+ */
+export const ANDROID_MAX_PDF_BYTES = 100 * 1024 * 1024;
 
 export interface SafFolderOptions {
   /** How long a listing is reused. One sync reads the folder once per document. Default 4 s. */
@@ -76,11 +83,30 @@ export class SafFolder implements FolderAdapter {
       };
       this.writeBytes = (name, data) => this.writeBinary(outputs, name, data);
     }
+    if (p.deleteFolderFile) {
+      const remove = p.deleteFolderFile.bind(p);
+      this.remove = async (name) => {
+        if (!/^pdf\.[A-Za-z0-9_-]{1,128}\.glimmark\.pdf$/.test(name)) {
+          throw new SafError("INVALID_NAME", `"${name}" is not a Glimmark PDF copy.`);
+        }
+        try {
+          this.lastActivity = this.now();
+          await remove({ uri: this.treeUri(), name });
+        } catch (error) {
+          throw toSafError(error);
+        } finally {
+          this.lastActivity = this.now();
+          this.invalidate();
+        }
+      };
+    }
   }
 
   /** Binary files (copies of PDFs), when the plugin can stream them. Undefined otherwise. */
   readonly readBytes?: (name: string) => Promise<Uint8Array | undefined>;
   readonly writeBytes?: (name: string, data: Uint8Array) => Promise<void>;
+  readonly remove?: (name: string) => Promise<void>;
+  readonly maxBinaryBytes = ANDROID_MAX_PDF_BYTES;
 
   /** Milliseconds since this adapter last talked to the folder. */
   sinceActivity(): number {

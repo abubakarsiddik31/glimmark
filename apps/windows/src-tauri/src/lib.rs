@@ -55,6 +55,7 @@ pub fn run() {
             folder::folder_write,
             folder::folder_read_bytes,
             folder::folder_write_bytes,
+            folder::folder_remove,
             pdfs::pdf_pick,
             pdfs::pdf_read,
             pdfs::pdf_pending,

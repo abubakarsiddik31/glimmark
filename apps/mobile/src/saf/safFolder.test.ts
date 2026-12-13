@@ -225,3 +225,18 @@ describe("SafFolder PDF copies", () => {
     expect(folder.writeBytes).toBeUndefined();
   });
 });
+
+describe("SafFolder limits and deletes", () => {
+  it("has a lower size limit than the other hosts", () => {
+    const { folder } = setup();
+    expect(folder.maxBinaryBytes).toBe(100 * 1024 * 1024);
+  });
+
+  it("deletes PDF copies by name and refuses anything else", async () => {
+    const { plugin, folder } = setup();
+    plugin.seedBinary("pdf.abc.glimmark.pdf", new Uint8Array([1]));
+    await folder.remove!("pdf.abc.glimmark.pdf");
+    expect(await folder.list()).toEqual([]);
+    await expect(folder.remove!("a.d1.glimmark.json")).rejects.toThrow(SafError);
+  });
+});

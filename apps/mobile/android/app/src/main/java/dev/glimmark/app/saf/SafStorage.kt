@@ -180,6 +180,30 @@ class SafStorage(context: Context) {
         }
     }
 
+    /** Deletes every file with this name in the folder. Returns how many were deleted. */
+    fun delete(treeUri: Uri, name: String): Int {
+        validateName(name)
+        return synchronized(writeLock) {
+            var deleted = 0
+            for (file in queryChildren(treeUri, requireComplete = true).filter { it.name == name }) {
+                try {
+                    if (DocumentsContract.deleteDocument(
+                            resolver,
+                            DocumentsContract.buildDocumentUriUsingTree(treeUri, file.id),
+                        )
+                    ) {
+                        deleted++
+                    }
+                } catch (e: SecurityException) {
+                    throw permissionLost(e)
+                } catch (ignored: FileNotFoundException) {
+                    // Already gone.
+                }
+            }
+            deleted
+        }
+    }
+
     // --- Files from the picker or another app ---------------------------------------------------
 
     fun describe(uri: Uri): OpenableInfo {

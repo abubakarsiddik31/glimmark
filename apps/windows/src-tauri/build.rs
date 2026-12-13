@@ -10,6 +10,7 @@ fn main() {
         "folder_write",
         "folder_read_bytes",
         "folder_write_bytes",
+        "folder_remove",
         "pdf_pick",
         "pdf_read",
         "pdf_pending",

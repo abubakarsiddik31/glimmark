@@ -178,6 +178,16 @@ pub fn read_binary(dir: &Path, name: &str, max: u64) -> io::Result<Option<Vec<u8
     }
 }
 
+/// Deletes `dir/name`, retrying while a sync client holds it. A missing file is not an error.
+pub fn remove_file(dir: &Path, name: &str) -> io::Result<()> {
+    let path = dir.join(name);
+    let delays = default_delays();
+    match retry(&delays, &mut real_sleep, || fs::remove_file(&path)) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
+}
+
 /// Read the bytes of a file, with the same retries.
 pub fn read_bytes(path: &Path) -> io::Result<Vec<u8>> {
     let delays = default_delays();
@@ -327,6 +337,16 @@ mod tests {
         );
         let err = read_binary(&dir, "pdf.a.glimmark.pdf", 3).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn removing_a_missing_file_is_fine() {
+        let dir = scratch("remove");
+        write_atomic(&dir, "pdf.a.glimmark.pdf", b"x").unwrap();
+        remove_file(&dir, "pdf.a.glimmark.pdf").unwrap();
+        assert!(!dir.join("pdf.a.glimmark.pdf").exists());
+        remove_file(&dir, "pdf.a.glimmark.pdf").unwrap();
         fs::remove_dir_all(&dir).unwrap();
     }
 

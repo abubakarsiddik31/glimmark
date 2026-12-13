@@ -20,6 +20,10 @@ export interface FolderAdapter {
    */
   readBytes?(name: string): Promise<Uint8Array | undefined>;
   writeBytes?(name: string, data: Uint8Array): Promise<void>;
+  /** Optional: the largest binary file this host can move comfortably (memory, bridge limits). */
+  maxBinaryBytes?: number;
+  /** Optional: delete a file. Only ever used for PDF copies nobody lists any more. */
+  remove?(name: string): Promise<void>;
 }
 
 const SUFFIX = ".glimmark.json";

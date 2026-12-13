@@ -45,7 +45,8 @@ pdf.<pdf-fingerprint>.glimmark.pdf
 The PDF's bytes, unchanged. One per PDF, shared by every device: the first device that has the PDF
 writes it, and it is never rewritten. Fingerprints are letters, digits, `-` and `_` only, so the name
 is always a plain file name. A device that cannot write binary files, or whose reader turned copies
-off, uploads none but still reads the ones that are there.
+off, uploads none but still reads the ones that are there. A copy that no library file has listed for
+7 days is deleted.
 
 ## Merging and clocks
 

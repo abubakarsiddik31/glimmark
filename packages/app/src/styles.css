@@ -513,6 +513,16 @@ button svg[data-spinning] {
   display: block;
 }
 
+.gm-folder-note {
+  flex: 1 0 100%;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+.gm-folder-note[data-tone="warn"] {
+  color: var(--warn);
+}
+
 .gm-folder-option {
   display: flex;
   flex: 1 0 100%;

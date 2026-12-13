@@ -52,6 +52,8 @@ export interface GlimmarkSafPlugin {
     id?: string;
     name?: string;
   }): Promise<{ handle?: string; size: number }>;
+  /** Deletes a PDF copy in the folder by name. The native side refuses any other name. */
+  deleteFolderFile(options: { uri: string; name: string }): Promise<void>;
   /** Starts writing a file in the folder piece by piece, with `writeOutput` and `finishOutput`. */
   beginFolderWrite(options: {
     uri: string;

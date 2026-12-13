@@ -16,9 +16,9 @@ import { ReaderCrashed } from "./ReaderCrashed";
 import { RenameDialog } from "./RenameDialog";
 import type { CatalogEntry } from "@glimmark/core";
 import { openStorage, type LibraryEntry, type Storage } from "./storage";
-import { readPref, usePref } from "./usePref";
+import { readPref, usePref, writePref } from "./usePref";
 import { SyncManager } from "./sync/SyncManager";
-import { useShelf, useSyncStatus } from "./sync/useSyncStatus";
+import { useShelf, useSyncStatus, useUploads } from "./sync/useSyncStatus";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { ToastView, useToast } from "./ui/Toast";
 import { useFileDrop, type DroppedFiles } from "./useFileDrop";
@@ -122,6 +122,10 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           {
             read: (id) => storage.getPdf(id),
             enabled: () => readPref(COPY_PDFS_PREF, true),
+            orphans: {
+              load: () => readPref<Record<string, number>>("pdfCopyOrphans", {}),
+              save: (seen) => writePref("pdfCopyOrphans", seen),
+            },
           },
         );
         setSession({ storage, deviceId, manager });
@@ -474,6 +478,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
 
   const [copyPdfs, setCopyPdfs] = usePref<boolean>(COPY_PDFS_PREF, true);
   const canFetchPdfs = !!folder && !!manager?.canFetchPdfs();
+  const uploads = useUploads(manager ?? NO_MANAGER);
 
   function changeCopyPdfs(on: boolean) {
     setCopyPdfs(on);
@@ -732,6 +737,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           elsewhere={elsewhere}
           canFetchElsewhere={canFetchPdfs}
           copyPdfs={canFetchPdfs ? copyPdfs : undefined}
+          uploads={canFetchPdfs && copyPdfs && status.kind !== "off" ? uploads : undefined}
           onCopyPdfs={changeCopyPdfs}
           onOpenElsewhere={(e) => void openElsewhere(e)}
           onDismissElsewhere={(e) => setDismissed([...dismissed, e.fingerprint])}

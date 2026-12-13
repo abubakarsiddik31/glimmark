@@ -66,6 +66,11 @@ export function createNativeFolder(native: Native): FolderAdapter {
         throw toError(thrown);
       }
     },
+    async remove(name) {
+      const bad = badPdfCopyName(name);
+      if (bad) reject(bad);
+      await call<void>(native, "folder_remove", { name });
+    },
   };
 }
 

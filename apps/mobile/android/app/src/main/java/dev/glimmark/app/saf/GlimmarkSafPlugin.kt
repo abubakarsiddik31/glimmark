@@ -198,6 +198,17 @@ class GlimmarkSafPlugin : Plugin() {
         call.resolve(JSObject().put("handle", handle))
     }
 
+    /** Deletes a file in the folder by name (only ever a PDF copy nobody lists any more). */
+    @PluginMethod
+    fun deleteFolderFile(call: PluginCall) = answer(call) {
+        val name = call.getString("name") ?: throw SafException("INVALID_NAME", "A file name is needed.")
+        if (!PDF_COPY.matches(name)) {
+            throw SafException("INVALID_NAME", "Only Glimmark's own PDF copies can be deleted.")
+        }
+        storage.delete(uriParam(call), name)
+        call.resolve()
+    }
+
     // --- PDFs ---------------------------------------------------------------------------------
 
     @PluginMethod
@@ -509,5 +520,6 @@ class GlimmarkSafPlugin : Plugin() {
         const val MAX_OPEN_STREAMS = 8
         const val DEFAULT_CHUNK = 512 * 1024
         const val MAX_CHUNK = 4 * 1024 * 1024
+        val PDF_COPY = Regex("^pdf\\.[A-Za-z0-9_-]{1,128}\\.glimmark\\.pdf$")
     }
 }

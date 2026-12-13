@@ -13,7 +13,7 @@ import {
 import { mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SyncManager } from "./SyncManager";
 
 /** A real folder on disk, like the one Google Drive for desktop keeps in sync. */
@@ -216,7 +216,10 @@ describe("two devices through one real folder", () => {
       const folder = new BinaryDiskFolder(dir);
       const pc = withPdfs(folder, "pc", [novel]);
       await pc.manager.syncAll();
+      await pc.manager.whenUploadsDone();
       expect(await readdir(dir)).toContain("pdf.fpB.glimmark.pdf");
+      expect(pc.manager.getUploads()).toMatchObject({ checked: true, error: undefined });
+      expect(pc.manager.getUploads().copied.has("fpB")).toBe(true);
 
       const phone = withPdfs(folder, "phone", []);
       await phone.manager.syncAll();
@@ -230,6 +233,7 @@ describe("two devices through one real folder", () => {
       const folder = new BinaryDiskFolder(dir);
       const pc = withPdfs(folder, "pc", [novel], false);
       await pc.manager.syncAll();
+      await pc.manager.whenUploadsDone();
       expect(await readdir(dir)).not.toContain("pdf.fpB.glimmark.pdf");
 
       await writeFile(join(dir, "pdf.fpB.glimmark.pdf"), bytes);
@@ -237,6 +241,58 @@ describe("two devices through one real folder", () => {
       const phone = withPdfs(folder, "phone", []);
       await phone.manager.syncAll();
       expect(phone.manager.getShelf().get("fpB")?.file).toBe("pdf.fpB.glimmark.pdf");
+    });
+
+    it("never holds up a highlight sync behind an upload", async () => {
+      const folder = new BinaryDiskFolder(dir);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const local = new MemLocal();
+      const manager = new SyncManager(local, "pc", Date.now, async () => [novel], {
+        read: async () => {
+          await gate; // a slow PDF read, standing in for a big upload
+          return bytes;
+        },
+        enabled: () => true,
+      });
+      manager.setFolder(folder);
+      await manager.syncAll(); // starts the upload, which is stuck on the gate
+      await vi.waitFor(() => expect(manager.getUploads().progress).toEqual({ done: 0, total: 1 }));
+      await local.put(mark("a", "pc", 1));
+      await manager.syncDoc("fp1"); // finishes although the upload hasn't
+      expect(await readdir(dir)).toContain("fp1.pc.glimmark.json");
+      expect(await readdir(dir)).not.toContain("pdf.fpB.glimmark.pdf");
+      release();
+      await manager.whenUploadsDone();
+      expect(await readdir(dir)).toContain("pdf.fpB.glimmark.pdf");
+      expect(manager.getUploads().progress).toBeUndefined();
+    });
+
+    it("deletes a copy only after no device has listed it for a week", async () => {
+      const folder = new BinaryDiskFolder(dir) as BinaryDiskFolder & {
+        remove(name: string): Promise<void>;
+      };
+      folder.remove = (name) => rm(join(dir, name));
+      await writeFile(join(dir, "pdf.gone.glimmark.pdf"), bytes);
+      let now = 1_000;
+      const manager = new SyncManager(
+        new MemLocal(),
+        "pc",
+        () => now,
+        async () => [],
+        {
+          read: async () => undefined,
+          enabled: () => true,
+        },
+      );
+      manager.setFolder(folder);
+      await manager.syncAll();
+      now += 6 * 24 * 3600 * 1000;
+      await manager.syncAll();
+      expect(await readdir(dir)).toContain("pdf.gone.glimmark.pdf");
+      now += 2 * 24 * 3600 * 1000;
+      await manager.syncAll();
+      expect(await readdir(dir)).not.toContain("pdf.gone.glimmark.pdf");
     });
 
     it("reads only Glimmark's own copies, and nothing from a text-only folder", async () => {

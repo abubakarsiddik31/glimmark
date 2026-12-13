@@ -14,6 +14,7 @@
     "allow-folder-write",
     "allow-folder-read-bytes",
     "allow-folder-write-bytes",
+    "allow-folder-remove",
     "allow-pdf-pick",
     "allow-pdf-read",
     "allow-pdf-pending",

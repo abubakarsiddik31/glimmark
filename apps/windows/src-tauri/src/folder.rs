@@ -312,6 +312,21 @@ pub async fn folder_write_bytes(
     result.map_err(Into::into)
 }
 
+/// Deletes a PDF copy nobody lists any more. Only copy names are accepted, so nothing else in
+/// the folder can be removed. A copy that is already gone is fine.
+#[tauri::command]
+pub async fn folder_remove(state: State<'_, SyncFolder>, name: String) -> Result<(), CmdError> {
+    validate_pdf_copy_name(&name)?;
+    let root = state.root()?;
+    if let Ok(mut recent) = state.recent.lock() {
+        recent.note(&name, Instant::now());
+    }
+    spawn_blocking(move || fsio::remove_file(&root, &name))
+        .await
+        .map_err(|e| CmdError::new("io", e.to_string()))?
+        .map_err(Into::into)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

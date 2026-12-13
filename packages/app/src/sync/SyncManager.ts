@@ -3,6 +3,9 @@ import {
   FolderCatalog,
   FolderRemoteStore,
   isPdfCopyName,
+  listPdfCopies,
+  orphanedCopies,
+  pdfCopyName,
   syncDocument,
   uploadMissingPdfs,
   type CatalogEntry,
@@ -27,7 +30,26 @@ export interface PdfCopyOptions {
   read(fingerprint: string): Promise<Uint8Array | undefined>;
   /** Read at every sync, so turning the setting off takes effect at once. */
   enabled(): boolean;
+  /**
+   * Where to remember when each copy nobody lists was first noticed, so a copy is deleted only
+   * after a grace period (see `orphanedCopies`). Kept in memory when left out.
+   */
+  orphans?: { load(): Record<string, number>; save(seen: Record<string, number>): void };
 }
+
+/** Copies of this device's PDFs in the folder: what is there, and what is being uploaded. */
+export interface UploadState {
+  /** Fingerprints of this device's PDFs that have a copy in the folder. */
+  copied: ReadonlySet<string>;
+  /** False until the folder has been looked at, so `copied` means nothing yet. */
+  checked: boolean;
+  /** Uploads under way: `done` of `total`. Undefined when none are running. */
+  progress?: { done: number; total: number };
+  /** Why the last round of uploads did not finish, if it didn't. */
+  error?: string;
+}
+
+const NO_UPLOADS: UploadState = { copied: new Set(), checked: false };
 
 /**
  * Keeps local highlights and the sync folder in step.
@@ -47,6 +69,11 @@ export class SyncManager {
   private readonly statusListeners = new Set<Listener>();
   private readonly shelfListeners = new Set<Listener>();
   private readonly docListeners = new Set<(doc: GlimmarkDoc) => void>();
+  private uploads: UploadState = NO_UPLOADS;
+  private readonly uploadListeners = new Set<Listener>();
+  private uploadTask?: Promise<void>;
+  private uploadAgain = false;
+  private orphanMemory: Record<string, number> = {};
 
   constructor(
     private readonly local: LocalStore,
@@ -65,6 +92,7 @@ export class SyncManager {
     this.catalog = folder ? new FolderCatalog(folder, this.deviceId) : undefined;
     // What another folder listed says nothing about this one.
     if (this.shelf.size > 0) this.setShelf(new Map());
+    if (this.uploads !== NO_UPLOADS) this.setUploads(NO_UPLOADS);
     this.lastSynced = undefined;
     this.setStatus(
       folder ? { kind: "idle" } : { kind: waitingForPermission ? "needs-permission" : "off" },
@@ -90,6 +118,19 @@ export class SyncManager {
     this.shelfListeners.add(listener);
     return () => this.shelfListeners.delete(listener);
   };
+
+  /** Copies in the folder and uploads under way, for the library. */
+  getUploads = (): UploadState => this.uploads;
+
+  subscribeUploads = (listener: Listener): (() => void) => {
+    this.uploadListeners.add(listener);
+    return () => this.uploadListeners.delete(listener);
+  };
+
+  /** Resolves once uploads started so far have finished (tests, and a clean shutdown). */
+  async whenUploadsDone(): Promise<void> {
+    while (this.uploadTask) await this.uploadTask;
+  }
 
   /** True when the folder can hold PDF copies, so documents on the shelf can be fetched from it. */
   canFetchPdfs(): boolean {
@@ -144,11 +185,11 @@ export class SyncManager {
     if (catalog && this.library) {
       try {
         const entries = await this.library();
-        const { copies, error } = await this.pdfCopies(entries);
-        if (error) {
-          failures++;
-          failed ??= error;
-        }
+        // Only what is already there: uploads run on their own, so they never hold up a sync.
+        const folder = this.folder;
+        const copies = canHoldPdfs(folder)
+          ? await listPdfCopies(folder)
+          : new Map<string, string>();
         await catalog.write(
           entries.map((e) => {
             const file = copies.get(e.fingerprint);
@@ -156,7 +197,21 @@ export class SyncManager {
           }),
         );
         const all = await catalog.read();
-        if (this.catalog === catalog) this.setShelf(all);
+        if (this.catalog === catalog) {
+          this.setShelf(all);
+          const own = new Set(entries.map((e) => e.fingerprint));
+          if (canHoldPdfs(folder)) {
+            this.setUploads({
+              ...this.uploads,
+              checked: true,
+              copied: new Set([...copies.keys()].filter((fp) => own.has(fp))),
+            });
+          }
+          await this.removeOrphans(copies, new Set([...own, ...all.keys()]));
+          if (entries.some((e) => !copies.has(e.fingerprint) && pdfCopyName(e.fingerprint))) {
+            this.startUploads();
+          }
+        }
       } catch (error) {
         failures++;
         failed ??= error;
@@ -184,27 +239,85 @@ export class SyncManager {
   }
 
   /**
-   * Which of this device's PDFs have a copy in the folder, uploading the missing ones first when
-   * copying is on. A copy that fails to upload is reported, and the others still go.
+   * Uploads copies of this device's PDFs that the folder doesn't have, one round at a time, apart
+   * from the sync queue. A round that uploads anything republishes the catalog, so other devices
+   * learn the copy is there. A call while a round runs asks for one more round after it.
    */
-  private async pdfCopies(
-    entries: CatalogEntry[],
-  ): Promise<{ copies: Map<string, string>; error?: unknown }> {
+  private startUploads(): void {
+    if (this.uploadTask) {
+      this.uploadAgain = true;
+      return;
+    }
+    const task = (async () => {
+      do {
+        this.uploadAgain = false;
+        const folder = this.folder;
+        const pdfs = this.pdfs;
+        const library = this.library;
+        if (!canHoldPdfs(folder) || !pdfs || !library || !pdfs.enabled()) break;
+        try {
+          const entries = await library();
+          const stillHere = () => this.folder === folder && pdfs.enabled();
+          const result = await uploadMissingPdfs(
+            folder,
+            entries.map((e) => e.fingerprint),
+            (fp) => pdfs.read(fp),
+            {
+              cancelled: () => !stillHere(),
+              onProgress: (done, total) => {
+                if (stillHere() && total > 0) {
+                  this.setUploads({ ...this.uploads, progress: { done, total } });
+                }
+              },
+            },
+          );
+          if (this.folder !== folder) break;
+          this.setUploads({
+            checked: true,
+            copied: new Set([...this.uploads.copied, ...result.copies.keys()]),
+            error: result.error ? describeError(result.error) : undefined,
+          });
+          if (result.uploaded > 0) await this.run([]).catch(() => undefined);
+        } catch (error) {
+          if (this.folder !== folder) break;
+          this.setUploads({ ...this.uploads, progress: undefined, error: describeError(error) });
+        }
+      } while (this.uploadAgain);
+    })();
+    this.uploadTask = task;
+    void task.finally(() => {
+      if (this.uploadTask === task) this.uploadTask = undefined;
+    });
+  }
+
+  /** Deletes copies no device has listed for the grace period. Failures wait for the next sync. */
+  private async removeOrphans(
+    copies: ReadonlyMap<string, string>,
+    listed: ReadonlySet<string>,
+  ): Promise<void> {
     const folder = this.folder;
-    const pdfs = this.pdfs;
-    if (!canHoldPdfs(folder) || !pdfs) return { copies: new Map() };
-    // With copying off nothing new is uploaded, but copies already there are still listed.
-    const on = pdfs.enabled();
-    return uploadMissingPdfs(
-      folder,
-      entries.map((e) => e.fingerprint),
-      (fingerprint) => (on ? pdfs.read(fingerprint) : Promise.resolve(undefined)),
-    );
+    if (!folder?.remove || copies.size === 0) return;
+    const store = this.pdfs?.orphans;
+    const seen = store ? store.load() : this.orphanMemory;
+    const due = orphanedCopies(copies, listed, seen, this.now());
+    for (const name of due) {
+      try {
+        await folder.remove(name);
+      } catch {
+        /* the next sync tries again */
+      }
+    }
+    if (store) store.save(seen);
   }
 
   private setShelf(shelf: ReadonlyMap<string, CatalogEntry>): void {
     this.shelf = shelf;
     this.shelfListeners.forEach((l) => l());
+  }
+
+  private setUploads(uploads: UploadState): void {
+    this.uploads = uploads;
+    this.uploadListeners.forEach((l) => l());
   }
 
   private setStatus(status: SyncStatus): void {

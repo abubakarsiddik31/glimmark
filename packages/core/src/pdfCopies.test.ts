@@ -3,7 +3,10 @@ import { FolderCatalog, catalogFileName } from "./catalog";
 import { FolderRemoteStore, type FolderAdapter } from "./folder";
 import {
   MAX_PDF_COPY_BYTES,
+  ORPHAN_GRACE_MS,
   canHoldPdfs,
+  maxCopyBytes,
+  orphanedCopies,
   isPdfCopyName,
   pdfCopyName,
   uploadMissingPdfs,
@@ -123,5 +126,57 @@ describe("uploadMissingPdfs", () => {
 
   it("leaves the catalog file name rules alone", () => {
     expect(isPdfCopyName(catalogFileName("dev"))).toBe(false);
+  });
+
+  it("reports progress and respects the host's lower size limit", async () => {
+    const folder = Object.assign(new Mem(), { maxBinaryBytes: 3 });
+    expect(maxCopyBytes(folder)).toBe(3);
+    const seen: string[] = [];
+    const result = await uploadMissingPdfs(
+      folder,
+      ["aa", "bb"],
+      async (fp) => (fp === "aa" ? new Uint8Array(2) : new Uint8Array(4)),
+      { onProgress: (done, total) => seen.push(`${done}/${total}`) },
+    );
+    expect(seen).toEqual(["0/2", "1/2", "2/2"]);
+    expect([...result.copies.keys()]).toEqual(["aa"]);
+  });
+
+  it("stops between uploads when cancelled", async () => {
+    const folder = new Mem();
+    let stop = false;
+    const result = await uploadMissingPdfs(
+      folder,
+      ["aa", "bb"],
+      async () => {
+        stop = true;
+        return pdf;
+      },
+      { cancelled: () => stop },
+    );
+    expect(result.uploaded).toBe(1);
+  });
+});
+
+describe("orphanedCopies", () => {
+  const copies = new Map([
+    ["aa", "pdf.aa.glimmark.pdf"],
+    ["bb", "pdf.bb.glimmark.pdf"],
+  ]);
+
+  it("waits out the grace period before calling a copy orphaned", () => {
+    const seen: Record<string, number> = {};
+    expect(orphanedCopies(copies, new Set(["aa"]), seen, 0)).toEqual([]);
+    expect(seen).toEqual({ bb: 0 });
+    expect(orphanedCopies(copies, new Set(["aa"]), seen, ORPHAN_GRACE_MS - 1)).toEqual([]);
+    expect(orphanedCopies(copies, new Set(["aa"]), seen, ORPHAN_GRACE_MS)).toEqual([
+      "pdf.bb.glimmark.pdf",
+    ]);
+  });
+
+  it("forgets a copy as soon as a device lists it again", () => {
+    const seen: Record<string, number> = { bb: 0, gone: 0 };
+    orphanedCopies(copies, new Set(["aa", "bb"]), seen, ORPHAN_GRACE_MS * 2);
+    expect(seen).toEqual({});
   });
 });

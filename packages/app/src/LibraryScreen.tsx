@@ -13,7 +13,7 @@ import { useId, useMemo, useState } from "react";
 import { BrandMark } from "./BrandMark";
 import { SORT_LABELS, arrangeLibrary, progressOf, type SortKey } from "./libraryModel";
 import type { LibraryEntry } from "./storage";
-import type { SyncStatus } from "./sync/SyncManager";
+import type { SyncStatus, UploadState } from "./sync/SyncManager";
 import { describeStatus } from "./sync/useSyncStatus";
 import { MenuItem, Popover } from "./ui/Popover";
 import { useCoverUrl } from "./useCoverUrl";
@@ -61,6 +61,8 @@ interface Props {
    */
   copyPdfs?: boolean;
   onCopyPdfs?(on: boolean): void;
+  /** Copies in the sync folder and uploads under way, while copying is on. */
+  uploads?: UploadState;
   onOpenElsewhere(entry: CatalogEntry): void;
   onDismissElsewhere(entry: CatalogEntry): void;
   onAdd(): void;
@@ -86,6 +88,7 @@ export function LibraryScreen({
   canFetchElsewhere,
   copyPdfs,
   onCopyPdfs,
+  uploads,
   onOpenElsewhere,
   onDismissElsewhere,
   onAdd,
@@ -126,6 +129,7 @@ export function LibraryScreen({
             status={status}
             copyPdfs={copyPdfs}
             onCopyPdfs={onCopyPdfs}
+            uploads={uploads}
             onPickFolder={onPickFolder}
             onReconnect={onReconnect}
             onSyncNow={onSyncNow}
@@ -159,7 +163,9 @@ export function LibraryScreen({
                 Add PDF
               </button>
             </div>
-            <p className="gm-empty-hint">PDFs stay on this device. Only your highlights sync.</p>
+            <p className="gm-empty-hint">
+              With a sync folder, your PDFs, highlights and place follow you to your other devices.
+            </p>
           </div>
         ) : (
           <section aria-label="Library">
@@ -231,6 +237,7 @@ export function LibraryScreen({
                     loadCover={loadCover}
                     coverRevision={coverRevision}
                     opening={opening === entry.id}
+                    localOnly={!!uploads?.checked && !uploads.copied.has(entry.id)}
                     onOpen={onOpen}
                     onRename={onRename}
                     onRemove={(removed) => {
@@ -306,6 +313,7 @@ function Card({
   loadCover,
   coverRevision,
   opening,
+  localOnly,
   onOpen,
   onRename,
   onRemove,
@@ -315,6 +323,8 @@ function Card({
   loadCover(id: string): Promise<Blob | undefined>;
   coverRevision: number;
   opening: boolean;
+  /** No copy of this PDF in the sync folder yet, so other devices can't open it. */
+  localOnly?: boolean;
   onOpen(entry: LibraryEntry): void;
   onRename(entry: LibraryEntry): void;
   onRemove(entry: LibraryEntry): void;
@@ -360,6 +370,11 @@ function Card({
             Page {entry.page} of {entry.numPages}
           </span>
           {marks && <span className="gm-card-meta">{marks}</span>}
+          {localOnly && (
+            <span className="gm-card-meta" title="Not copied to the sync folder yet">
+              Only on this device
+            </span>
+          )}
         </span>
       </button>
       <Popover
@@ -402,6 +417,7 @@ function SyncCard({
   status,
   copyPdfs,
   onCopyPdfs,
+  uploads,
   onPickFolder,
   onReconnect,
   onSyncNow,
@@ -410,6 +426,7 @@ function SyncCard({
   status: SyncStatus;
   copyPdfs?: boolean;
   onCopyPdfs?(on: boolean): void;
+  uploads?: UploadState;
   onPickFolder(): void;
   onReconnect(): void;
   onSyncNow(): void;
@@ -470,6 +487,20 @@ function SyncCard({
           />
           Keep a copy of each PDF here, so your other devices can open it
         </label>
+      )}
+      {folderName && uploads?.progress && (
+        <span className="gm-folder-note" role="status">
+          Uploading PDFs to {folderName}:{" "}
+          {uploads.progress.done + 1 > uploads.progress.total
+            ? uploads.progress.total
+            : uploads.progress.done + 1}{" "}
+          of {uploads.progress.total}…
+        </span>
+      )}
+      {folderName && !uploads?.progress && uploads?.error && (
+        <span className="gm-folder-note" data-tone="warn" role="status">
+          Some PDFs couldn't be copied to the folder yet. {uploads.error} It will try again.
+        </span>
       )}
     </section>
   );

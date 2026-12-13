@@ -120,8 +120,13 @@ the fingerprint, so every device agrees on it, the first device to have the PDF 
 that exists is never rewritten. It does not start with `<fingerprint>.` or `library.`, so neither the
 highlight store nor the catalog reads it, but it contains `.glimmark`, so every host's file rules
 cover it. Binary access is optional on `FolderAdapter` (`readBytes`, `writeBytes`): a host without it
-still syncs highlights. Each sync uploads missing copies after the highlight sync and records them in
-the catalog's `file` field. The reader can turn uploading off; copies already there are still listed.
+still syncs highlights. Each sync records the copies that exist in the catalog's `file` field and
+starts a separate upload loop for missing ones, so a large upload never waits in front of a highlight
+sync; a round that uploads anything republishes the catalog. The reader can turn uploading off;
+copies already there are still listed. A copy that no device's catalog has listed for 7 days is
+deleted (`orphanedCopies`, with the first-seen times kept on the device), because a sync service can
+deliver a copy before the catalog that lists it. Hosts can declare a lower size limit
+(`maxBinaryBytes`): Android uses 100 MB, since every byte crosses the bridge as base64.
 
 ## Merge and sync algorithm (ADR-003)
 
