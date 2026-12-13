@@ -17,6 +17,10 @@ The reader toolbar has the tools you would expect from a browser's PDF viewer.
 | Go to page              | Press `Ctrl` `G`.                                      |
 | Read aloud              | Reads the text using the voices your browser provides. |
 | Full screen             | Hides the browser chrome while you read.               |
+| Bookmarks               | Mark a page with `B` or the button by the page number. |
+
+Bookmarks are listed in the sidebar's **Bookmarks** tab, where you can name them, jump to them or
+remove them. They sync to your other devices like highlights do.
 
 Glimmark remembers the zoom, layout and rotation for each document.
 

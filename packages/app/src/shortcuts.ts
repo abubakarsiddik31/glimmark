@@ -46,6 +46,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
   {
     title: "Document",
     items: [
+      { keys: [["B"]], label: "Bookmark this page, or remove its bookmark" },
       { keys: [["Ctrl", "S"]], label: "Save with highlights and drawings" },
       { keys: [["Ctrl", "P"]], label: "Print" },
       { keys: [["?"]], label: "Show this list" },

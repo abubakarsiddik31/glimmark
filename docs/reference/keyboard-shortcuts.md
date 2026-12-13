@@ -27,6 +27,7 @@ Press `?` in the reader to show this list.
 | `0`, `Ctrl` `0`         | Actual size             |
 | `R`, `Ctrl` `]`         | Rotate clockwise        |
 | `Shift` `R`, `Ctrl` `[` | Rotate counterclockwise |
+| `B`                     | Bookmark this page      |
 
 ## Mark
 

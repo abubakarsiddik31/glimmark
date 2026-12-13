@@ -1,16 +1,22 @@
 import {
   activeAnnotations,
   addAnnotation,
+  bookmarkOnPage,
   boundsOf,
   exportAnnotatedPdf,
+  highlightsToCsv,
+  highlightsToJson,
   highlightsToMarkdown,
   hitTestAnnotation,
   liveAnnotations,
+  liveBookmarks,
   normalizeRotation,
   removeAnnotation,
+  renameBookmark,
   restoreAnnotation,
   setReadingPosition,
   stepZoom,
+  toggleBookmark,
   updateAnnotation,
   type Annotation,
   type AnnotationKind,
@@ -31,7 +37,7 @@ import {
   type ToolHandlers,
   type ZoomSetting,
 } from "@glimmark/viewer";
-import { Keyboard, Minimize2 } from "lucide-react";
+import { Bookmark as BookmarkIcon, BookmarkCheck, Keyboard, Minimize2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { clock } from "./clock";
 import { ContentsPanel, type SideTab } from "./ContentsPanel";
@@ -219,6 +225,15 @@ export function ReaderScreen({
   );
 
   const readAloud = useReadAloud(pdf, go);
+
+  // --- Bookmarks -----------------------------------------------------------------------------
+  const bookmarks = useMemo(() => (doc ? liveBookmarks(doc) : []), [doc]);
+  const bookmarked = !!doc && !!bookmarkOnPage(doc, page);
+  const toggleBookmarkHere = () => {
+    const on = !bookmarked;
+    update((d) => toggleBookmark(d, page, deviceId, clock.tick()));
+    toast.show(on ? `Bookmarked page ${page}.` : `Removed the bookmark on page ${page}.`);
+  };
 
   // --- Scanned pages -------------------------------------------------------------------------
   const ocr = useOcr({
@@ -512,16 +527,18 @@ export function ReaderScreen({
       if (original) await exportFile(original, `${entry.name}.pdf`, "application/pdf", exporter);
     });
   }
-  const downloadHighlights = () => {
-    if (doc)
-      attempt("save the highlights", () =>
-        downloadText(
-          highlightsToMarkdown({ ...doc, title: entry.name }),
-          `${entry.name} highlights`,
-          "md",
-          exporter,
-        ),
-      );
+  const downloadHighlights = (format: "md" | "csv" | "json" = "md") => {
+    if (!doc) return;
+    const titled = { ...doc, title: entry.name };
+    const text =
+      format === "csv"
+        ? highlightsToCsv(titled)
+        : format === "json"
+          ? highlightsToJson(titled)
+          : highlightsToMarkdown(titled);
+    attempt("save the highlights", () =>
+      downloadText(text, `${entry.name} highlights`, format, exporter),
+    );
   };
 
   const toggleFocus = () => {
@@ -569,6 +586,8 @@ export function ReaderScreen({
         return rotate(action.direction);
       case "help":
         return setHelpOpen(true);
+      case "bookmark":
+        return toggleBookmarkHere();
       case "tool":
         return chooseTool(tool === action.tool ? "select" : action.tool);
       case "color":
@@ -764,8 +783,13 @@ export function ReaderScreen({
             outline={outline}
             page={page}
             rotation={rotation}
+            bookmarks={bookmarks}
             onTab={setSide}
             onGoTo={go}
+            onRenameBookmark={(id, label) =>
+              update((d) => renameBookmark(d, id, label, deviceId, clock.tick()))
+            }
+            onRemoveBookmark={(p) => update((d) => toggleBookmark(d, p, deviceId, clock.tick()))}
             onClose={() => setSide(null)}
           />
         )}
@@ -857,6 +881,22 @@ export function ReaderScreen({
           <span className="gm-pageno" aria-hidden="true">
             {page} / {pdf.numPages}
           </span>
+          <button
+            className="gm-ghost gm-tool"
+            onClick={toggleBookmarkHere}
+            disabled={!doc}
+            aria-pressed={bookmarked}
+            aria-label={
+              bookmarked ? `Remove the bookmark on page ${page} (B)` : `Bookmark page ${page} (B)`
+            }
+            title={bookmarked ? "Remove bookmark (B)" : "Bookmark this page (B)"}
+          >
+            {bookmarked ? (
+              <BookmarkCheck size={20} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <BookmarkIcon size={20} strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
           <span className="gm-sr" role="status">
             Page {spoken} of {pdf.numPages}
           </span>

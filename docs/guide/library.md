@@ -19,7 +19,15 @@ that folder so your other devices can open it (see [sync folder](/guide/sync-fol
 
 ## Find a document
 
-Search the list by title and sort it to find what you were reading.
+Search the list by title and sort it to find what you were reading. The same search also looks through
+the highlights and notes of every document: matches are listed under **In your highlights**, and
+choosing one opens that document at the page.
+
+## Tags
+
+Choose **Tags…** in a card's menu to label a document, for example `work, to read`. Each tag becomes a
+chip above the list; choose one to show only those documents, or **All** to show everything. The
+search box matches tags too. Tags are kept on this device and are not synced.
 
 ## Rename or remove
 

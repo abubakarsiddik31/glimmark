@@ -1,5 +1,13 @@
+import { addAnnotation, emptyDoc, removeAnnotation, updateAnnotation } from "@glimmark/core";
 import { describe, expect, it } from "vitest";
-import { arrangeLibrary, cleanName, progressOf } from "./libraryModel";
+import {
+  arrangeLibrary,
+  cleanName,
+  cleanTags,
+  libraryTags,
+  progressOf,
+  searchHighlights,
+} from "./libraryModel";
 import type { LibraryEntry } from "./storage";
 
 const entry = (name: string, page: number, numPages: number, openedAt: number): LibraryEntry => ({
@@ -76,5 +84,68 @@ describe("cleanName", () => {
   });
   it("falls back when nothing is left", () => {
     expect(cleanName("   ", "Untitled")).toBe("Untitled");
+  });
+});
+
+describe("searchHighlights", () => {
+  const mark =
+    (fp: string, id: string, page: number, quote: string) =>
+    (doc = emptyDoc(fp)) =>
+      addAnnotation(doc, { id, page, rects: [], quote, color: "green" }, "pc", page);
+  const novel = entry("Novel", 1, 300, 200);
+  const paper = entry("Paper", 1, 12, 100);
+  let novelDoc = mark("Novel", "n1", 40, "The sea was   calm")();
+  novelDoc = mark("Novel", "n2", 3, "Calm before the storm")(novelDoc);
+  novelDoc = updateAnnotation(novelDoc, "n2", { note: "foreshadowing" }, "pc", 9);
+  let paperDoc = mark("Paper", "p1", 2, "calm results")();
+  paperDoc = removeAnnotation(mark("Paper", "p2", 5, "calm deleted")(paperDoc), "p2", "pc", 9);
+  const docs = [
+    { entry: paper, doc: paperDoc },
+    { entry: novel, doc: novelDoc },
+  ];
+
+  it("finds every word in quotes and notes, newest document first, then by page", () => {
+    const hits = searchHighlights("CALM", docs);
+    expect(hits.map((h) => `${h.entry.name}:${h.page}`)).toEqual([
+      "Novel:3",
+      "Novel:40",
+      "Paper:2",
+    ]);
+    expect(hits[1]!.quote).toBe("The sea was calm");
+    expect(searchHighlights("calm foreshadow", docs).map((h) => h.annotationId)).toEqual(["n2"]);
+  });
+
+  it("skips deleted marks, empty searches, and stops at the limit", () => {
+    expect(searchHighlights("deleted", docs)).toEqual([]);
+    expect(searchHighlights("   ", docs)).toEqual([]);
+    expect(searchHighlights("calm", docs, 2)).toHaveLength(2);
+  });
+});
+
+describe("tags", () => {
+  it("are cleaned from a comma-separated list", () => {
+    expect(cleanTags(" work ,  to   read, Work,, ")).toEqual(["work", "to read"]);
+    expect(cleanTags("")).toEqual([]);
+    expect(cleanTags(Array.from({ length: 30 }, (_, i) => `t${i}`).join(","))).toHaveLength(20);
+    expect(cleanTags("x".repeat(60))[0]).toHaveLength(40);
+  });
+
+  it("are listed once each, alphabetically", () => {
+    const tagged = [
+      { ...entry("A", 1, 2, 1), tags: ["work", "Later"] },
+      { ...entry("B", 1, 2, 2), tags: ["Work"] },
+      entry("C", 1, 2, 3),
+    ];
+    expect(libraryTags(tagged)).toEqual(["Later", "work"]);
+  });
+
+  it("filter the library and match a search", () => {
+    const tagged = [
+      { ...entry("Deep Work", 1, 2, 1), tags: ["career"] },
+      { ...entry("Novel", 1, 2, 2), tags: ["fiction"] },
+    ];
+    expect(names(arrangeLibrary(tagged, "", "recent", "FICTION"))).toEqual(["Novel"]);
+    expect(names(arrangeLibrary(tagged, "career", "recent"))).toEqual(["Deep Work"]);
+    expect(names(arrangeLibrary(tagged, "", "recent", "none"))).toEqual([]);
   });
 });

@@ -27,6 +27,17 @@ describe("exporting through a host", () => {
     expect(type).toBe("text/markdown");
   });
 
+  it("labels CSV and JSON highlight files with their own types", async () => {
+    const exporter = host();
+    await downloadText("a,b", "Book highlights", "csv", exporter);
+    await downloadText("{}", "Book highlights", "json", exporter);
+    const calls = vi.mocked(exporter.save).mock.calls;
+    expect(calls.map(([, name, type]) => [name, type])).toEqual([
+      ["Book highlights.csv", "text/csv"],
+      ["Book highlights.json", "application/json"],
+    ]);
+  });
+
   it("saves the original file under the name it was given", async () => {
     const exporter = host();
     await exportFile(bytes, "a.pdf", "application/pdf", exporter);

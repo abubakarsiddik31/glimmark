@@ -14,7 +14,13 @@ annotations. Other PDF apps can read them. Your original stays as it was.
 
 ## Download the original or your highlights
 
-The same menu can download the original PDF, or a file with your highlights.
+The same menu can download the original PDF, or your highlights and notes as:
+
+- **Markdown**, for reading or pasting into notes.
+- **CSV**, one row per mark (page, kind, colour, text, note, dates) for a spreadsheet.
+- **JSON**, the same rows for scripts and other tools.
+
+Drawings have no text, so they are left out of CSV and JSON.
 
 ## Print
 
