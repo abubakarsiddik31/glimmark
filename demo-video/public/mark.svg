@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Glimmark">
+  <title>Glimmark</title>
+  <rect width="512" height="512" rx="112" fill="#292524"/><path d="M160 84H280L376 180V404a24 24 0 0 1-24 24H160a24 24 0 0 1-24-24V108a24 24 0 0 1 24-24z" fill="#FBF9F4"/><path d="M176 192h120M176 236h76" stroke="#CFC8BB" stroke-width="22" stroke-linecap="round" fill="none"/><g transform="rotate(-4 256 334)"><path d="M104 380l34-92h272l-34 92z" fill="#FBDA83" stroke="#FBDA83" stroke-width="20" stroke-linejoin="round"/><path d="M178 334h130" stroke="#292524" stroke-width="22" stroke-linecap="round" fill="none"/></g><path d="M354 62q0 48 48 48q-48 0 -48 48q0 -48 -48 -48q48 0 48 -48z" fill="#F59E0B"/>
+</svg>

@@ -14,6 +14,7 @@ export default tseslint.config(
       "apps/windows/src-tauri/**",
       "apps/mobile/android/**",
       "scripts/**",
+      "demo-video/**",
       "docs/public/**",
       "docs/.vitepress/cache/**",
     ],
