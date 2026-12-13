@@ -91,6 +91,29 @@ pub fn validate_write_name(name: &str) -> Result<(), NameError> {
     Ok(())
 }
 
+/// Copies of the PDFs themselves: `pdf.<fingerprint>.glimmark.pdf`. See `pdfCopies.ts` in
+/// `packages/core`.
+pub const PDF_COPY_PREFIX: &str = "pdf.";
+pub const PDF_COPY_SUFFIX: &str = ".glimmark.pdf";
+
+/// A copy of a PDF this app may read or create. The fingerprint part is plain letters, digits,
+/// `-` and `_`, so nothing about it can be read as a path.
+pub fn validate_pdf_copy_name(name: &str) -> Result<(), NameError> {
+    validate_file_name(name)?;
+    let fingerprint =
+        name.strip_prefix(PDF_COPY_PREFIX).and_then(|rest| rest.strip_suffix(PDF_COPY_SUFFIX));
+    match fingerprint {
+        Some(fp)
+            if !fp.is_empty()
+                && fp.len() <= 128
+                && fp.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') =>
+        {
+            Ok(())
+        }
+        _ => Err(NameError::NotSyncFile),
+    }
+}
+
 /// A name this app may read or list. More lenient than writing: another device's file, or a copy
 /// the sync service renamed (`... .glimmark (1).json`), still has `.glimmark` in it.
 pub fn is_sync_candidate(name: &str) -> bool {
@@ -171,6 +194,24 @@ mod tests {
         assert_eq!(validate_write_name("x.glimmark.json.bak"), Err(NameError::NotSyncFile));
         assert_eq!(validate_write_name(SYNC_SUFFIX), Err(NameError::NotSyncFile));
         assert_eq!(validate_write_name("a.b.glimmark.json"), Ok(()));
+    }
+
+    #[test]
+    fn accepts_only_pdf_copy_names_for_pdfs() {
+        let name = "pdf.a1b2c3d4e5f60718293a4b5c6d7e8f90.glimmark.pdf";
+        assert_eq!(validate_pdf_copy_name(name), Ok(()));
+        assert!(is_sync_candidate(name), "copies are listed with the other Glimmark files");
+        for bad in [
+            "pdf..glimmark.pdf",
+            "pdf.a.b.glimmark.pdf",
+            "pdf.a b.glimmark.pdf",
+            "holiday.pdf",
+            "a.dev.glimmark.json",
+            "pdf.abc.glimmark.pdf.exe",
+            "x/pdf.abc.glimmark.pdf",
+        ] {
+            assert!(validate_pdf_copy_name(bad).is_err(), "{bad} should be rejected");
+        }
     }
 
     #[test]

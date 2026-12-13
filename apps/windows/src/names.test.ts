@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badFileName, badReadName, badWriteName } from "./names";
+import { badFileName, badPdfCopyName, badReadName, badWriteName } from "./names";
 
 // The same cases as the tests in src-tauri/src/names.rs: the two sides must agree.
 
@@ -68,5 +68,24 @@ describe("file names sent to the shell", () => {
   it("reads conflict copies but not unrelated files", () => {
     expect(badReadName("fp.dev.glimmark (1).json")).toBeUndefined();
     expect(badReadName("holiday.pdf")).toBeDefined();
+  });
+});
+
+describe("PDF copy names", () => {
+  it("accepts pdf.<fingerprint>.glimmark.pdf", () => {
+    expect(badPdfCopyName("pdf.a1b2c3d4e5f60718293a4b5c6d7e8f90.glimmark.pdf")).toBeUndefined();
+  });
+
+  // The same cases as accepts_only_pdf_copy_names_for_pdfs in src-tauri/src/names.rs.
+  it.each([
+    "pdf..glimmark.pdf",
+    "pdf.a.b.glimmark.pdf",
+    "pdf.a b.glimmark.pdf",
+    "holiday.pdf",
+    "a.dev.glimmark.json",
+    "pdf.abc.glimmark.pdf.exe",
+    "x/pdf.abc.glimmark.pdf",
+  ])("rejects %s", (name) => {
+    expect(badPdfCopyName(name)).toBeDefined();
   });
 });

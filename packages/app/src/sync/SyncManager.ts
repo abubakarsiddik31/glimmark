@@ -1,7 +1,10 @@
 import {
+  canHoldPdfs,
   FolderCatalog,
   FolderRemoteStore,
+  isPdfCopyName,
   syncDocument,
+  uploadMissingPdfs,
   type CatalogEntry,
   type FolderAdapter,
   type GlimmarkDoc,
@@ -18,6 +21,14 @@ export type SyncStatus =
 
 type Listener = () => void;
 
+/** Where copies of the PDFs come from, for hosts whose folder can hold them. */
+export interface PdfCopyOptions {
+  /** This device's copy of a PDF, or undefined when it isn't stored here. */
+  read(fingerprint: string): Promise<Uint8Array | undefined>;
+  /** Read at every sync, so turning the setting off takes effect at once. */
+  enabled(): boolean;
+}
+
 /**
  * Keeps local highlights and the sync folder in step.
  *
@@ -26,6 +37,7 @@ type Listener = () => void;
  * can pick them up.
  */
 export class SyncManager {
+  private folder?: FolderAdapter;
   private remote?: FolderRemoteStore;
   private catalog?: FolderCatalog;
   private shelf: ReadonlyMap<string, CatalogEntry> = new Map();
@@ -42,10 +54,13 @@ export class SyncManager {
     private readonly now: () => number = Date.now,
     /** This device's library, published to the folder so other devices can list it. */
     private readonly library?: () => Promise<CatalogEntry[]>,
+    /** Copies of the PDFs in the folder, so other devices can open them. */
+    private readonly pdfs?: PdfCopyOptions,
   ) {}
 
   /** `folder` undefined means sync is off, or waiting for the user to grant access again. */
   setFolder(folder: FolderAdapter | undefined, waitingForPermission = false): void {
+    this.folder = folder;
     this.remote = folder ? new FolderRemoteStore(folder, this.deviceId) : undefined;
     this.catalog = folder ? new FolderCatalog(folder, this.deviceId) : undefined;
     // What another folder listed says nothing about this one.
@@ -75,6 +90,21 @@ export class SyncManager {
     this.shelfListeners.add(listener);
     return () => this.shelfListeners.delete(listener);
   };
+
+  /** True when the folder can hold PDF copies, so documents on the shelf can be fetched from it. */
+  canFetchPdfs(): boolean {
+    return canHoldPdfs(this.folder);
+  }
+
+  /**
+   * The bytes of a PDF copy another device put in the folder, or undefined when it is not there
+   * (yet: Drive may still be downloading it). Only Glimmark's own copy names are read.
+   */
+  async fetchPdf(file: string): Promise<Uint8Array | undefined> {
+    const folder = this.folder;
+    if (!canHoldPdfs(folder) || !isPdfCopyName(file)) return undefined;
+    return folder.readBytes(file);
+  }
 
   syncDoc(fingerprint: string): Promise<void> {
     return this.run([fingerprint]);
@@ -113,7 +143,18 @@ export class SyncManager {
     const catalog = this.catalog;
     if (catalog && this.library) {
       try {
-        await catalog.write(await this.library());
+        const entries = await this.library();
+        const { copies, error } = await this.pdfCopies(entries);
+        if (error) {
+          failures++;
+          failed ??= error;
+        }
+        await catalog.write(
+          entries.map((e) => {
+            const file = copies.get(e.fingerprint);
+            return file ? { ...e, file } : e;
+          }),
+        );
         const all = await catalog.read();
         if (this.catalog === catalog) this.setShelf(all);
       } catch (error) {
@@ -140,6 +181,25 @@ export class SyncManager {
         lastSynced: this.lastSynced,
       });
     }
+  }
+
+  /**
+   * Which of this device's PDFs have a copy in the folder, uploading the missing ones first when
+   * copying is on. A copy that fails to upload is reported, and the others still go.
+   */
+  private async pdfCopies(
+    entries: CatalogEntry[],
+  ): Promise<{ copies: Map<string, string>; error?: unknown }> {
+    const folder = this.folder;
+    const pdfs = this.pdfs;
+    if (!canHoldPdfs(folder) || !pdfs) return { copies: new Map() };
+    // With copying off nothing new is uploaded, but copies already there are still listed.
+    const on = pdfs.enabled();
+    return uploadMissingPdfs(
+      folder,
+      entries.map((e) => e.fingerprint),
+      (fingerprint) => (on ? pdfs.read(fingerprint) : Promise.resolve(undefined)),
+    );
   }
 
   private setShelf(shelf: ReadonlyMap<string, CatalogEntry>): void {

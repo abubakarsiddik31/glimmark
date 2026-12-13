@@ -31,6 +31,15 @@ export async function readInChunks(
   } catch (error) {
     throw toSafError(error);
   }
+  return drainStream(plugin, handle, chunkBytes);
+}
+
+/** Reads an open native stream to the end, piece by piece, and always closes it. */
+export async function drainStream(
+  plugin: Pick<GlimmarkSafPlugin, "readStream" | "closeStream">,
+  handle: string,
+  chunkBytes = CHUNK_BYTES,
+): Promise<Uint8Array> {
   const pieces: Uint8Array[] = [];
   try {
     for (;;) {

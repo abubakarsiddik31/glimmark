@@ -53,6 +53,14 @@ interface Props {
   folderSyncUnsupported?: boolean;
   /** Documents other devices have that this one doesn't. */
   elsewhere: CatalogEntry[];
+  /** True when a document on the shelf with a copy in the folder can be opened straight from it. */
+  canFetchElsewhere?: boolean;
+  /**
+   * Whether PDFs are copied into the sync folder, for the setting on the sync card. Undefined when
+   * the host's folder cannot hold them, which hides the setting.
+   */
+  copyPdfs?: boolean;
+  onCopyPdfs?(on: boolean): void;
   onOpenElsewhere(entry: CatalogEntry): void;
   onDismissElsewhere(entry: CatalogEntry): void;
   onAdd(): void;
@@ -75,6 +83,9 @@ export function LibraryScreen({
   canPickFolder,
   folderSyncUnsupported,
   elsewhere,
+  canFetchElsewhere,
+  copyPdfs,
+  onCopyPdfs,
   onOpenElsewhere,
   onDismissElsewhere,
   onAdd,
@@ -113,6 +124,8 @@ export function LibraryScreen({
           <SyncCard
             folderName={folderName}
             status={status}
+            copyPdfs={copyPdfs}
+            onCopyPdfs={onCopyPdfs}
             onPickFolder={onPickFolder}
             onReconnect={onReconnect}
             onSyncNow={onSyncNow}
@@ -246,30 +259,39 @@ export function LibraryScreen({
           <section className="gm-elsewhere" aria-label="On your other devices">
             <h2>On your other devices</h2>
             <p>
-              These are in your sync folder but not on this device. Add the PDF here and your
-              highlights and place are already waiting.
+              These are in your sync folder but not on this device. Open one and your highlights and
+              place are already waiting.
             </p>
             <ul>
-              {elsewhere.map((e) => (
-                <li key={e.fingerprint}>
-                  <span className="gm-elsewhere-text">
-                    <span className="gm-elsewhere-name" title={e.name}>
-                      {e.name}
+              {elsewhere.map((e) => {
+                const fetchable = canFetchElsewhere && !!e.file;
+                return (
+                  <li key={e.fingerprint}>
+                    <span className="gm-elsewhere-text">
+                      <span className="gm-elsewhere-name" title={e.name}>
+                        {e.name}
+                      </span>
+                      <span className="gm-card-meta">
+                        Page {e.page} of {e.numPages}
+                      </span>
                     </span>
-                    <span className="gm-card-meta">
-                      Page {e.page} of {e.numPages}
-                    </span>
-                  </span>
-                  <button onClick={() => onOpenElsewhere(e)}>Add PDF</button>
-                  <button
-                    className="gm-ghost"
-                    onClick={() => onDismissElsewhere(e)}
-                    aria-label={`Hide ${e.name}`}
-                  >
-                    <X size={16} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
+                    <button
+                      onClick={() => onOpenElsewhere(e)}
+                      disabled={opening === e.fingerprint}
+                      aria-busy={opening === e.fingerprint || undefined}
+                    >
+                      {opening === e.fingerprint ? "Opening…" : fetchable ? "Open" : "Add PDF"}
+                    </button>
+                    <button
+                      className="gm-ghost"
+                      onClick={() => onDismissElsewhere(e)}
+                      aria-label={`Hide ${e.name}`}
+                    >
+                      <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
@@ -378,12 +400,16 @@ function Card({
 function SyncCard({
   folderName,
   status,
+  copyPdfs,
+  onCopyPdfs,
   onPickFolder,
   onReconnect,
   onSyncNow,
 }: {
   folderName?: string;
   status: SyncStatus;
+  copyPdfs?: boolean;
+  onCopyPdfs?(on: boolean): void;
   onPickFolder(): void;
   onReconnect(): void;
   onSyncNow(): void;
@@ -434,6 +460,16 @@ function SyncCard({
             {!folderName ? "Choose folder" : broken ? "Choose another" : "Change"}
           </button>
         </>
+      )}
+      {folderName && copyPdfs !== undefined && onCopyPdfs && (
+        <label className="gm-folder-option">
+          <input
+            type="checkbox"
+            checked={copyPdfs}
+            onChange={(event) => onCopyPdfs(event.target.checked)}
+          />
+          Keep a copy of each PDF here, so your other devices can open it
+        </label>
       )}
     </section>
   );

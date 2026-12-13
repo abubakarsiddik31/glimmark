@@ -111,17 +111,19 @@ class SafStorage(context: Context) {
     fun list(treeUri: Uri): List<SafFileInfo> =
         queryChildren(treeUri, requireComplete = false)
 
-    fun read(treeUri: Uri, id: String?, name: String?): String? {
-        val documentUri = when {
-            id != null -> DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
-            name != null -> {
-                val found = findByName(treeUri, name) ?: return null
-                DocumentsContract.buildDocumentUriUsingTree(treeUri, found.id)
-            }
-            else -> throw SafException("INVALID_NAME", "A file id or name is needed.")
+    /** The document for a file in the folder, by id or by name. Null when no file has that name. */
+    fun documentUri(treeUri: Uri, id: String?, name: String?): Uri? = when {
+        id != null -> DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+        name != null -> findByName(treeUri, name)?.let {
+            DocumentsContract.buildDocumentUriUsingTree(treeUri, it.id)
         }
+        else -> throw SafException("INVALID_NAME", "A file id or name is needed.")
+    }
+
+    fun read(treeUri: Uri, id: String?, name: String?): String? {
+        val document = documentUri(treeUri, id, name) ?: return null
         return try {
-            val stream = resolver.openInputStream(documentUri)
+            val stream = resolver.openInputStream(document)
                 ?: throw SafException("UNAVAILABLE", "The folder's provider could not open the file.")
             stream.use { readText(it) }
         } catch (ignored: FileNotFoundException) {
@@ -161,6 +163,20 @@ class SafStorage(context: Context) {
                 }
                 DocumentsContract.getDocumentId(replacement)
             }
+        }
+    }
+
+    /**
+     * Where a large file in the folder (a copy of a PDF) is written piece by piece: the existing
+     * file with that name, or a new one. The caller writes through [openOutput] and, if it gives up,
+     * removes the document with [deleteDocument].
+     */
+    fun beginWrite(treeUri: Uri, name: String, mimeType: String): Uri {
+        validateName(name)
+        return synchronized(writeLock) {
+            val existing = findByName(treeUri, name, requireComplete = true)
+            existing?.let { DocumentsContract.buildDocumentUriUsingTree(treeUri, it.id) }
+                ?: createFile(treeUri, name, mimeType)
         }
     }
 
@@ -354,11 +370,11 @@ class SafStorage(context: Context) {
     private fun isVirtual(flags: Int): Boolean =
         (flags and Document.FLAG_VIRTUAL_DOCUMENT) != 0
 
-    private fun createFile(treeUri: Uri, name: String): Uri {
+    private fun createFile(treeUri: Uri, name: String, mimeType: String = JSON_MIME): Uri {
         val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocumentId(treeUri))
         var created: Uri? = null
         try {
-            created = DocumentsContract.createDocument(resolver, parent, JSON_MIME, name)
+            created = DocumentsContract.createDocument(resolver, parent, mimeType, name)
         } catch (e: SecurityException) {
             throw permissionLost(e)
         } catch (e: FileNotFoundException) {

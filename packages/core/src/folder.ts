@@ -14,6 +14,12 @@ export interface FolderAdapter {
   read(name: string): Promise<string | undefined>;
   /** Create or replace a file. */
   write(name: string, content: string): Promise<void>;
+  /**
+   * Optional: binary files, for copies of the PDFs themselves (see `pdfCopies.ts`). A host that
+   * leaves these out still syncs highlights; other devices just can't fetch the PDF from it.
+   */
+  readBytes?(name: string): Promise<Uint8Array | undefined>;
+  writeBytes?(name: string, data: Uint8Array): Promise<void>;
 }
 
 const SUFFIX = ".glimmark.json";

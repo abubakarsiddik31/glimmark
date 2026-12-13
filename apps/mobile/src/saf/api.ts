@@ -43,6 +43,21 @@ export interface GlimmarkSafPlugin {
   }): Promise<{ exists: boolean; content?: string }>;
   /** Creates the file or replaces its content in full. */
   writeFile(options: { uri: string; name: string; content: string }): Promise<{ id: string }>;
+  /**
+   * Opens a file in the folder (a copy of a PDF) for `readStream`. `handle` is missing when there is
+   * no such file, or the provider cannot fetch it right now.
+   */
+  openFolderStream(options: {
+    uri: string;
+    id?: string;
+    name?: string;
+  }): Promise<{ handle?: string; size: number }>;
+  /** Starts writing a file in the folder piece by piece, with `writeOutput` and `finishOutput`. */
+  beginFolderWrite(options: {
+    uri: string;
+    name: string;
+    mimeType: string;
+  }): Promise<{ handle: string }>;
   /** The system picker, several PDFs at once. Empty when they cancel. */
   pickPdfs(): Promise<{ files: NativePdf[] }>;
   /** Streamed reads, for providers or files the fast path cannot open. */

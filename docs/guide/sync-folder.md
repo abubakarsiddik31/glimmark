@@ -34,10 +34,21 @@ One small file per device for each PDF:
 <pdf-fingerprint>.<device-id>.glimmark.json
 ```
 
-Because each file has a single writer, sync services never create "conflicted copy" files. Your PDFs
-are never copied into the folder. Each device also lists its PDFs in the folder, so on your other
-devices they appear under **On your other devices**: add the PDF there and your highlights and place
-are already waiting. See the [file format](/reference/sync-file-format).
+Because each file has a single writer, sync services never create "conflicted copy" files. Each device
+also lists its PDFs in the folder, so on your other devices they appear under **On your other
+devices**: choose **Open** and your highlights and place are already waiting. See the
+[file format](/reference/sync-file-format).
+
+## Copies of your PDFs
+
+To make **Open** work on a device that never had the PDF, Glimmark keeps one copy of each PDF in the
+folder, named `pdf.<pdf-fingerprint>.glimmark.pdf`. The first device that has a PDF uploads it; the
+others see it is already there. PDFs over 200 MB stay on the device they were added on.
+
+The copies use space in your Google Drive. To keep PDFs out of the folder, untick **Keep a copy of
+each PDF here** on the sync card: nothing new is uploaded, copies already there stay, and on your
+other devices **Open** becomes **Add PDF** for documents without a copy. Removing a PDF from your
+library does not delete its copy, since another device may still use it.
 
 ## When it syncs
 

@@ -159,6 +159,25 @@ pub fn list_files(dir: &Path, keep: impl Fn(&str) -> bool) -> io::Result<Vec<Str
     Ok(names)
 }
 
+/// The bytes of `dir/name`, or `None` when the file does not exist. Files over `max` bytes are
+/// refused rather than read into memory.
+pub fn read_binary(dir: &Path, name: &str, max: u64) -> io::Result<Option<Vec<u8>>> {
+    let path = dir.join(name);
+    let delays = default_delays();
+    let read = retry(&delays, &mut real_sleep, || {
+        let meta = fs::metadata(&path)?;
+        if meta.len() > max {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "file is too large"));
+        }
+        fs::read(&path)
+    });
+    match read {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 /// Read the bytes of a file, with the same retries.
 pub fn read_bytes(path: &Path) -> io::Result<Vec<u8>> {
     let delays = default_delays();
@@ -293,6 +312,20 @@ mod tests {
         let dir = scratch("utf8");
         fs::write(dir.join("x.glimmark.json"), [0xff, 0xfe, 0x00]).unwrap();
         let err = read_text(&dir, "x.glimmark.json").unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn binary_reads_return_bytes_none_or_refuse_large_files() {
+        let dir = scratch("binary");
+        assert_eq!(read_binary(&dir, "pdf.a.glimmark.pdf", 100).unwrap(), None);
+        write_atomic(&dir, "pdf.a.glimmark.pdf", &[0x25, 0x50, 0xff, 0x00]).unwrap();
+        assert_eq!(
+            read_binary(&dir, "pdf.a.glimmark.pdf", 100).unwrap(),
+            Some(vec![0x25, 0x50, 0xff, 0x00])
+        );
+        let err = read_binary(&dir, "pdf.a.glimmark.pdf", 3).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::InvalidData);
         fs::remove_dir_all(&dir).unwrap();
     }

@@ -1,4 +1,5 @@
 import type { GlimmarkSafPlugin, NativePdf, SafFile } from "./api";
+import { bytesToBase64 } from "./base64";
 
 /**
  * An in-memory stand-in for the native plugin, used by the tests. It behaves like a document
@@ -25,6 +26,10 @@ export class FakeSaf implements GlimmarkSafPlugin {
   watching: string[] = [];
   failNext: unknown;
   released: string[] = [];
+  /** Binary contents of folder files, by id (copies of PDFs). */
+  binary = new Map<string, Uint8Array>();
+  /** Folder writes in progress: handle → file name. */
+  private folderWrites = new Map<string, string>();
 
   private maybeFail() {
     if (this.failNext !== undefined) {
@@ -78,6 +83,32 @@ export class FakeSaf implements GlimmarkSafPlugin {
     }
     return { id: this.seed(name, content) };
   }
+  seedBinary(name: string, bytes: Uint8Array, lastModified = 1): string {
+    const id = this.seed(name, "", lastModified);
+    this.files.get(id)!.file.size = bytes.length;
+    this.binary.set(id, bytes);
+    return id;
+  }
+  async openFolderStream({ id, name }: { uri: string; id?: string; name?: string }) {
+    this.calls.push(`openFolderStream:${id ?? name}`);
+    this.maybeFail();
+    const hit = id
+      ? this.files.get(id)
+      : [...this.files.values()].find((entry) => entry.file.name === name);
+    const bytes = hit && this.binary.get(hit.file.id);
+    if (!bytes) return { size: -1 };
+    const handle = `h${this.nextId++}`;
+    this.open.set(handle, { bytes, at: 0 });
+    return { handle, size: bytes.length };
+  }
+  async beginFolderWrite({ name, mimeType }: { uri: string; name: string; mimeType: string }) {
+    this.calls.push(`beginFolderWrite:${name}:${mimeType}`);
+    this.maybeFail();
+    const handle = `fw${this.nextId++}`;
+    this.folderWrites.set(handle, name);
+    this.saves.set(handle, []);
+    return { handle };
+  }
   async pickPdfs() {
     this.calls.push("pickPdfs");
     return { files: this.pdfs };
@@ -98,7 +129,7 @@ export class FakeSaf implements GlimmarkSafPlugin {
     const piece = stream.bytes.slice(stream.at, stream.at + length);
     stream.at += piece.length;
     return {
-      data: btoa(String.fromCharCode(...piece)),
+      data: bytesToBase64(piece),
       eof: stream.at >= stream.bytes.length,
     };
   }
@@ -128,10 +159,26 @@ export class FakeSaf implements GlimmarkSafPlugin {
   async finishOutput({ handle }: { handle: string }) {
     this.calls.push("finishOutput");
     this.finished.push(handle);
+    const name = this.folderWrites.get(handle);
+    if (name === undefined) return;
+    this.folderWrites.delete(handle);
+    const pieces = this.saves.get(handle) ?? [];
+    const bytes = new Uint8Array(pieces.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const piece of pieces) {
+      bytes.set(piece, at);
+      at += piece.length;
+    }
+    const existing = [...this.files.values()].find((entry) => entry.file.name === name);
+    if (existing) {
+      existing.file.size = bytes.length;
+      this.binary.set(existing.file.id, bytes);
+    } else this.seedBinary(name, bytes);
   }
   async abortOutput({ handle }: { handle: string }) {
     this.calls.push("abortOutput");
     this.aborted.push(handle);
+    this.folderWrites.delete(handle);
   }
   async watchFolder({ uri }: { uri: string }) {
     this.calls.push("watchFolder");

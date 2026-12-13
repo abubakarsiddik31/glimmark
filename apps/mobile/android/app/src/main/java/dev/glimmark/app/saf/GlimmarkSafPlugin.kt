@@ -153,6 +153,51 @@ class GlimmarkSafPlugin : Plugin() {
         call.resolve(JSObject().put("id", storage.write(uriParam(call), name, content)))
     }
 
+    /**
+     * Opens a file in the folder (a copy of a PDF) to be read in pieces with `readStream`. Resolves
+     * without a `handle` when there is no such file, or the provider cannot fetch it right now.
+     */
+    @PluginMethod
+    fun openFolderStream(call: PluginCall) = answer(call) {
+        if (streams.size >= MAX_OPEN_STREAMS) {
+            throw SafException("UNAVAILABLE", "Too many files are being read at once.")
+        }
+        val document = storage.documentUri(uriParam(call), call.getString("id"), call.getString("name"))
+        val stream = document?.let {
+            try {
+                storage.openStream(it)
+            } catch (e: SafException) {
+                if (e.code == "NOT_FOUND") null else throw e
+            }
+        }
+        if (document == null || stream == null) {
+            call.resolve(JSObject().put("size", -1))
+            return@answer
+        }
+        val handle = UUID.randomUUID().toString()
+        streams[handle] = stream
+        call.resolve(
+            JSObject().apply {
+                put("handle", handle)
+                put("size", storage.describe(document).size)
+            },
+        )
+    }
+
+    /**
+     * Starts writing a file in the folder (a copy of a PDF) piece by piece: `writeOutput` for each
+     * piece, then `finishOutput`, or `abortOutput` to give up and remove it.
+     */
+    @PluginMethod
+    fun beginFolderWrite(call: PluginCall) = answer(call) {
+        val name = call.getString("name") ?: throw SafException("INVALID_NAME", "A file name is needed.")
+        val type = call.getString("mimeType") ?: "application/octet-stream"
+        val document = storage.beginWrite(uriParam(call), name, type)
+        val handle = UUID.randomUUID().toString()
+        outputs[handle] = Output(storage.openOutput(document), document, null, "")
+        call.resolve(JSObject().put("handle", handle))
+    }
+
     // --- PDFs ---------------------------------------------------------------------------------
 
     @PluginMethod

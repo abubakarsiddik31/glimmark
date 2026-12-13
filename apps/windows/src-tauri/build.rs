@@ -8,6 +8,8 @@ fn main() {
         "folder_list",
         "folder_read",
         "folder_write",
+        "folder_read_bytes",
+        "folder_write_bytes",
         "pdf_pick",
         "pdf_read",
         "pdf_pending",

@@ -1,7 +1,7 @@
 import type { PlatformAdapter, SyncFolder } from "@glimmark/app";
 import type { FolderAdapter } from "@glimmark/core";
 import { toError, type Native } from "./native";
-import { badReadName, badWriteName } from "./names";
+import { badPdfCopyName, badReadName, badWriteName } from "./names";
 
 /** What `folder_current` and `folder_pick` answer with. */
 export interface FolderInfo {
@@ -46,6 +46,25 @@ export function createNativeFolder(native: Native): FolderAdapter {
       const bad = badWriteName(name);
       if (bad) reject(bad);
       await call<void>(native, "folder_write", { name, content });
+    },
+    async readBytes(name) {
+      const bad = badPdfCopyName(name);
+      if (bad) reject(bad);
+      const bytes = new Uint8Array(await call<ArrayBuffer>(native, "folder_read_bytes", { name }));
+      // The shell answers with nothing when the copy is not there (yet).
+      return bytes.length > 0 ? bytes : undefined;
+    },
+    async writeBytes(name, data) {
+      const bad = badPdfCopyName(name);
+      if (bad) reject(bad);
+      try {
+        // Header values are ASCII; copy names are, but encode anyway like every other header.
+        await native.invokeBytes<void>("folder_write_bytes", data, {
+          "x-glimmark-name": encodeURIComponent(name),
+        });
+      } catch (thrown) {
+        throw toError(thrown);
+      }
     },
   };
 }

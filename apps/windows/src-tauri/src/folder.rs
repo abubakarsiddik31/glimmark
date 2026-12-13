@@ -3,11 +3,16 @@
 //!
 //! The web side never sees the path as something it can read from. It can ask for a file by bare
 //! name (`folder_read`, `folder_write`) and nothing else, so even a compromised page could only
-//! touch Glimmark's own `*.glimmark.json` files in that one folder.
+//! touch Glimmark's own `*.glimmark.json` files, and the `pdf.<fingerprint>.glimmark.pdf` copies of
+//! PDFs (`folder_read_bytes`, `folder_write_bytes`), in that one folder.
 
 use crate::error::CmdError;
 use crate::fsio;
-use crate::names::{is_sync_candidate, validate_file_name, validate_write_name};
+use crate::export::{body_bytes, NAME_HEADER};
+use crate::names::{
+    is_sync_candidate, validate_file_name, validate_pdf_copy_name, validate_write_name,
+};
+use percent_encoding::percent_decode_str;
 use crate::watch::{self, RecentWrites};
 use notify::RecommendedWatcher;
 use serde::{Deserialize, Serialize};
@@ -15,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::async_runtime::spawn_blocking;
+use tauri::ipc::{Request, Response};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -22,6 +28,9 @@ const SETTINGS_FILE: &str = "settings.json";
 
 /// Largest file the web side may write.
 const MAX_WRITE_BYTES: usize = 16 * 1024 * 1024;
+
+/// Largest PDF copy read or written. Matches `MAX_PDF_COPY_BYTES` in `packages/core`.
+const MAX_PDF_BYTES: usize = 200 * 1024 * 1024;
 
 #[derive(Default)]
 pub struct SyncFolder {
@@ -252,6 +261,54 @@ pub async fn folder_write(
     // note above if the sync client held the file (the write retries). Note it again so that
     // report is still recognised as our own.
     note(&written);
+    result.map_err(Into::into)
+}
+
+/// A copy of a PDF, as raw bytes. An empty answer means it is not there (yet): Drive for desktop
+/// may still be downloading it. Copies are never empty, since an empty PDF is never uploaded.
+#[tauri::command]
+pub async fn folder_read_bytes(
+    state: State<'_, SyncFolder>,
+    name: String,
+) -> Result<Response, CmdError> {
+    validate_pdf_copy_name(&name)?;
+    let root = state.root()?;
+    let bytes = spawn_blocking(move || fsio::read_binary(&root, &name, MAX_PDF_BYTES as u64))
+        .await
+        .map_err(|e| CmdError::new("io", e.to_string()))??;
+    Ok(Response::new(bytes.unwrap_or_default()))
+}
+
+/// Writes a copy of a PDF. The bytes come as the raw body and the name in the `x-glimmark-name`
+/// header, so a large PDF never takes a detour through JSON.
+#[tauri::command]
+pub async fn folder_write_bytes(
+    state: State<'_, SyncFolder>,
+    request: Request<'_>,
+) -> Result<(), CmdError> {
+    let encoded = request
+        .headers()
+        .get(NAME_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    let name = percent_decode_str(encoded).decode_utf8_lossy().into_owned();
+    validate_pdf_copy_name(&name)?;
+    let bytes = body_bytes(&request)?;
+    if bytes.is_empty() || bytes.len() > MAX_PDF_BYTES {
+        return Err(CmdError::new("io", "the file is empty or too large"));
+    }
+    let content = bytes.to_vec();
+    let root = state.root()?;
+    if let Ok(mut recent) = state.recent.lock() {
+        recent.note(&name, Instant::now());
+    }
+    let written = name.clone();
+    let result = spawn_blocking(move || fsio::write_atomic(&root, &name, &content))
+        .await
+        .map_err(|e| CmdError::new("io", e.to_string()))?;
+    if let Ok(mut recent) = state.recent.lock() {
+        recent.note(&written, Instant::now());
+    }
     result.map_err(Into::into)
 }
 

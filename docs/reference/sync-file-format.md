@@ -29,12 +29,23 @@ One per device. It lists that device's PDFs so other devices can show what they 
 
 ```ts
 Catalog { version: 1, deviceId: string, entries: Record<fingerprint, {
-  fingerprint: string, name: string, numPages: number, page: number, openedAt: number
+  fingerprint: string, name: string, numPages: number, page: number, openedAt: number,
+  file?: string  // the PDF's copy in the folder, when there is one
 }> }
 ```
 
-A device reads every other device's library file and ignores its own. Nothing in it is a PDF; the
-PDFs themselves are never copied into the folder.
+A device reads every other device's library file and ignores its own.
+
+## PDF copies
+
+```text
+pdf.<pdf-fingerprint>.glimmark.pdf
+```
+
+The PDF's bytes, unchanged. One per PDF, shared by every device: the first device that has the PDF
+writes it, and it is never rewritten. Fingerprints are letters, digits, `-` and `_` only, so the name
+is always a plain file name. A device that cannot write binary files, or whose reader turned copies
+off, uploads none but still reads the ones that are there.
 
 ## Merging and clocks
 
