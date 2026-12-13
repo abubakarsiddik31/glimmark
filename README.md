@@ -20,6 +20,13 @@
 > are built by CI but not released yet: Windows has been tested on one PC, the Mac app on one Apple
 > Silicon Mac, Android not yet on a phone. You can also run it from source (see [Quick start](#quick-start)).
 
+<p align="center">
+  <a href="https://abubakarsiddik31.github.io/glimmark/#demo">
+    <img src="docs/public/demo-poster.jpg" alt="Watch the 60-second Glimmark demo" width="720" />
+  </a><br />
+  <a href="https://abubakarsiddik31.github.io/glimmark/#demo">Watch the 60-second demo</a> · <a href="https://abubakarsiddik31.github.io/glimmark/guide/walkthrough">Step-by-step walkthrough</a>
+</p>
+
 ![Glimmark reader with colored highlights and the selection toolbar](docs/images/reader.png)
 
 ## Why Glimmark

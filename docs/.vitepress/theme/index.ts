@@ -9,5 +9,12 @@ import "@fontsource/dm-mono/latin-500.css";
 import "./custom.css";
 import "./full-load";
 import Layout from "./Layout.vue";
+import DemoVideo from "./DemoVideo.vue";
 
-export default { extends: DefaultTheme, Layout } satisfies Theme;
+export default {
+  extends: DefaultTheme,
+  Layout,
+  enhanceApp({ app }) {
+    app.component("DemoVideo", DemoVideo);
+  },
+} satisfies Theme;

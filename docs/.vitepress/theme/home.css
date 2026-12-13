@@ -1114,3 +1114,26 @@ html.dark .gm-plat {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* These sections hold text that grows (answers, steps), so they are as tall as their content. */
+.gm-home main > :is(#faq, #demo, #download, #start) {
+  height: auto;
+  min-height: 0;
+}
+.gm-home main > :is(#faq, #demo, #download, #start) > .wrap {
+  height: auto;
+}
+
+.gm-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  background: #1c1917;
+  box-shadow: 0 24px 60px rgba(28, 25, 23, 0.22);
+}
+.gm-steps {
+  display: grid;
+  gap: var(--s-4);
+  padding-left: 1.25em;
+  margin: var(--s-5) 0 0;
+}

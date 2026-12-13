@@ -102,6 +102,7 @@ export default defineConfig({
           text: "Using Glimmark",
           items: [
             { text: "Getting started", link: "/guide/getting-started" },
+            { text: "Walkthrough", link: "/guide/walkthrough" },
             { text: "Library", link: "/guide/library" },
             { text: "Highlighting and notes", link: "/guide/highlighting" },
             { text: "Reading tools", link: "/guide/reading-tools" },

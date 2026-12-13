@@ -100,6 +100,7 @@ onMounted(() => {
         <nav class="nav__links" aria-label="Main">
           <div class="nav__item"><a class="nav__link" href="#features">Features</a></div>
           <div class="nav__item"><a class="nav__link" href="#sync">How sync works</a></div>
+          <div class="nav__item"><a class="nav__link" href="#demo">Demo</a></div>
           <div class="nav__item"><a class="nav__link" href="#download">Download</a></div>
           <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
           <div class="nav__item">
@@ -522,6 +523,41 @@ onMounted(() => {
                 click; the steps are in the download section.
               </p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="demo" aria-labelledby="demo-h">
+        <div class="wrap grid grid--top">
+          <div class="span-5">
+            <div class="section-head">
+              <h2 id="demo-h">
+                See it in a minute.
+                <span class="muted">Install, highlight, sync.</span>
+              </h2>
+            </div>
+            <ol class="gm-steps">
+              <li><b>Download</b> the app for your device above, or open the web app.</li>
+              <li><b>Add a PDF</b>, select some text and pick a color.</li>
+              <li>
+                <b>Choose a folder</b> in Google Drive. This needs Google Drive for desktop (or the
+                Drive app) installed and signed in. Your other devices then show the same marks.
+              </li>
+            </ol>
+            <p class="muted gm-dl-note">
+              More detail in the <a :href="to('/guide/walkthrough')">step-by-step walkthrough</a>.
+            </p>
+          </div>
+          <div class="span-6 start-7">
+            <video
+              class="gm-video"
+              controls
+              preload="metadata"
+              playsinline
+              :poster="to('/demo-poster.jpg')"
+              :src="to('/glimmark-demo.mp4')"
+              aria-label="Glimmark demo: install the app, highlight a PDF and see the same marks on your phone"
+            ></video>
           </div>
         </div>
       </section>

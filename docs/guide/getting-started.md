@@ -9,10 +9,15 @@ Glimmark is an open-source PDF reader for highlighting and taking notes. It keep
 and saves your marks as small files in a folder you choose, so any device that can see that folder
 shows the same marks.
 
-::: info Where things stand
-The web app works today and is hosted: [open the web app](https://abubakarsiddik31.github.io/glimmark/app/). The Windows, Mac and Android apps are
-built but still being tested and have no downloads yet. See [platform support](/reference/platform-support).
-:::
+## The quickest start
+
+1. **Get the app.** Open the [Glimmark home page](/) and press the download button. It picks the right
+   file for your device. Or skip the install and [open the web app](https://abubakarsiddik31.github.io/glimmark/app/).
+2. **Add a PDF**, select some text and pick a color.
+3. **Sync** (optional): install [Google Drive for desktop](https://www.google.com/drive/download/) (or the
+   Drive app on Android), then choose a folder inside it. Your other devices show the same marks.
+
+Want a guided tour? Watch the demo or follow the [step-by-step walkthrough](/guide/walkthrough).
 
 ## Run the web app
 
