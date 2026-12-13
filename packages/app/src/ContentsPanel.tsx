@@ -1,11 +1,16 @@
 import { Thumbnails, type LoadedPdf, type OutlineNode } from "@glimmark/viewer";
-import type { Rotation } from "@glimmark/core";
-import { X } from "lucide-react";
+import type { Bookmark, Rotation } from "@glimmark/core";
+import { Trash2, X } from "lucide-react";
 import { useState } from "react";
 
-export type SideTab = "contents" | "pages";
+export type SideTab = "contents" | "pages" | "bookmarks";
 
-const TABS: SideTab[] = ["contents", "pages"];
+const TABS: SideTab[] = ["contents", "pages", "bookmarks"];
+const TAB_LABELS: Record<SideTab, string> = {
+  contents: "Contents",
+  pages: "Pages",
+  bookmarks: "Bookmarks",
+};
 
 interface Props {
   pdf: LoadedPdf;
@@ -13,8 +18,11 @@ interface Props {
   outline: OutlineNode[] | undefined;
   page: number;
   rotation: Rotation;
+  bookmarks: Bookmark[];
   onTab(tab: SideTab): void;
   onGoTo(page: number): void;
+  onRenameBookmark(id: string, label: string): void;
+  onRemoveBookmark(page: number): void;
   onClose(): void;
 }
 
@@ -25,12 +33,15 @@ export function ContentsPanel({
   outline,
   page,
   rotation,
+  bookmarks,
   onTab,
   onGoTo,
+  onRenameBookmark,
+  onRemoveBookmark,
   onClose,
 }: Props) {
   return (
-    <aside className="gm-side" aria-label="Contents and pages">
+    <aside className="gm-side" aria-label="Contents, pages and bookmarks">
       <header className="gm-panel-head">
         <div className="gm-tabs" role="tablist" aria-label="Sidebar">
           {TABS.map((t) => (
@@ -60,7 +71,7 @@ export function ContentsPanel({
                 document.getElementById(`gm-tab-${next}`)?.focus();
               }}
             >
-              {t === "contents" ? "Contents" : "Pages"}
+              {TAB_LABELS[t]}
             </button>
           ))}
         </div>
@@ -76,7 +87,27 @@ export function ContentsPanel({
         aria-labelledby={`gm-tab-${tab}`}
         className="gm-side-body"
       >
-        {tab === "pages" ? (
+        {tab === "bookmarks" ? (
+          bookmarks.length === 0 ? (
+            <div className="gm-panel-empty">
+              <h3>No bookmarks</h3>
+              <p>Press B, or the bookmark button at the bottom, to bookmark the page you are on.</p>
+            </div>
+          ) : (
+            <ul className="gm-bookmarks">
+              {bookmarks.map((b) => (
+                <BookmarkRow
+                  key={`${b.id}-${b.label ?? ""}`}
+                  bookmark={b}
+                  current={b.page === page}
+                  onGoTo={onGoTo}
+                  onRename={(label) => onRenameBookmark(b.id, label)}
+                  onRemove={() => onRemoveBookmark(b.page)}
+                />
+              ))}
+            </ul>
+          )
+        ) : tab === "pages" ? (
           <Thumbnails pdf={pdf} current={page} rotation={rotation} onSelect={onGoTo} />
         ) : outline === undefined ? (
           <p className="gm-panel-empty" aria-busy="true">
@@ -94,6 +125,52 @@ export function ContentsPanel({
         )}
       </div>
     </aside>
+  );
+}
+
+/** One bookmark: jump to its page, name it, or remove it. */
+function BookmarkRow({
+  bookmark: b,
+  current,
+  onGoTo,
+  onRename,
+  onRemove,
+}: {
+  bookmark: Bookmark;
+  current: boolean;
+  onGoTo(page: number): void;
+  onRename(label: string): void;
+  onRemove(): void;
+}) {
+  const [label, setLabel] = useState(b.label ?? "");
+  const id = `gm-bookmark-${b.id}`;
+  return (
+    <li className="gm-bookmark" data-current={current || undefined}>
+      <button className="gm-ghost gm-bookmark-page" onClick={() => onGoTo(b.page)}>
+        Page {b.page}
+      </button>
+      <label className="gm-sr" htmlFor={id}>
+        Name for the bookmark on page {b.page}
+      </label>
+      <input
+        id={id}
+        className="gm-bookmark-label"
+        placeholder="Add a name"
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+        onBlur={() => label !== (b.label ?? "") && onRename(label)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+      <button
+        className="gm-ghost"
+        onClick={onRemove}
+        aria-label={`Remove the bookmark on page ${b.page}`}
+      >
+        <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+    </li>
   );
 }
 

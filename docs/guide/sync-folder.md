@@ -68,6 +68,11 @@ Everything is stored on the device first. Marks made offline are written to the 
 reachable and merged on the other devices when they next read it. Two devices that highlight offline
 lose nothing.
 
+## Stop syncing
+
+Choose **Stop syncing** on the sync card. Your PDFs and marks stay on this device, and the folder keeps
+what was already synced, so you can choose it again later and carry on.
+
 ## If your browser asks again
 
 Browsers can revoke access to a folder. Glimmark asks you to reconnect and keeps your marks on the

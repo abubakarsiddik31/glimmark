@@ -67,6 +67,12 @@ export async function exportFile(
   else downloadBytes(bytes, filename, type);
 }
 
+const TEXT_TYPES: Record<string, string> = {
+  md: "text/markdown",
+  csv: "text/csv",
+  json: "application/json",
+};
+
 export function downloadText(
   text: string,
   name: string,
@@ -76,7 +82,7 @@ export function downloadText(
   return exportFile(
     new TextEncoder().encode(text),
     `${safeName(name)}.${extension}`,
-    "text/markdown",
+    TEXT_TYPES[extension] ?? "text/plain",
     exporter,
   );
 }

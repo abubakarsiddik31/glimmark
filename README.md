@@ -57,15 +57,16 @@ needs a folder. Details: [docs/01-architecture.md](docs/01-architecture.md).
 Works today in the web app:
 
 - **Library:** add several PDFs at once with the picker or by dropping them on the page, search and
-  sort them, rename or remove one (with undo), and see each one's cover, reading progress and highlight
-  count. Password-protected PDFs ask for the password; damaged or non-PDF files say so.
+  sort them, tag them, rename or remove one (with undo), and see each one's cover, reading progress and
+  highlight count. The search also finds words in every document's highlights and notes. Password-protected PDFs ask for the password; damaged or non-PDF files say so.
 - **Highlights:** five marker colors, plus underline and strikethrough, a note on any mark, and a
-  highlights panel that jumps to each one.
+  highlights panel that jumps to each one. Bookmark pages with `B`; bookmarks sync too.
 - **Edge-style PDF tools:** contents and page thumbnails, zoom and fit, rotate, one or two page views,
   find in document, draw, add text, erase, full screen.
 - **Read aloud:** uses the voices your browser provides.
 - **Save and print with your marks:** writes highlights and drawings into a copy of the PDF as standard
-  annotations, so other apps can read them. Your original is never changed.
+  annotations, so other apps can read them. Your original is never changed. Highlights also download
+  as Markdown, CSV or JSON, one document at a time or the whole library.
 - **Folder sync:** the flow above, on desktop Chrome and Edge. Other browsers can read and highlight
   locally but cannot pick a sync folder yet.
 - **Scanned PDFs:** on-device text recognition makes them searchable, selectable and highlightable.

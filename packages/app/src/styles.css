@@ -1164,7 +1164,7 @@ button svg[data-spinning] {
   display: flex;
   flex-direction: column;
   flex: none;
-  width: 260px;
+  width: 300px;
   min-height: 0;
   background: var(--surface);
   border-right: 1px solid var(--line);
@@ -1184,6 +1184,32 @@ button svg[data-spinning] {
 .gm-tabs {
   display: flex;
   gap: 4px;
+}
+
+/* Three tabs and the close button share the sidebar's width: the tabs give way, never the button. */
+.gm-side .gm-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
+}
+
+.gm-side .gm-tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gm-side .gm-panel-head {
+  gap: 4px;
+  padding-inline: 8px;
+}
+
+.gm-side .gm-panel-head .gm-spacer {
+  display: none;
 }
 
 .gm-tab {
@@ -1245,6 +1271,48 @@ button svg[data-spinning] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.gm-bookmarks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+}
+
+.gm-bookmark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-s);
+}
+
+.gm-bookmark[data-current] {
+  background: var(--paper);
+}
+
+.gm-bookmark-page {
+  flex: none;
+  min-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-bookmark-label {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.gm-bookmark-label:hover,
+.gm-bookmark-label:focus {
+  border-color: var(--line);
 }
 
 .gm-toc-page {
@@ -1823,6 +1891,101 @@ button.gm-primary:active:not(:disabled) {
 /* Documents that other devices have and this one doesn't. */
 .gm-elsewhere {
   margin-top: 32px;
+}
+
+.gm-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.gm-tag[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.gm-tag-small {
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+  cursor: inherit;
+}
+
+.gm-tag-filter,
+.gm-tag-suggestions,
+.gm-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gm-tag-filter {
+  margin: 12px 0 4px;
+}
+
+.gm-tag-suggestions {
+  margin-top: 8px;
+}
+
+.gm-card-tags {
+  margin-top: 4px;
+}
+
+.gm-hits {
+  margin-top: 32px;
+}
+
+.gm-hits h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.gm-hits ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gm-hit {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c, var(--hl-yellow));
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gm-hit-where {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.gm-hit q {
+  font-family: var(--font-quote);
+}
+
+.gm-hit-note {
+  color: var(--ink-muted);
+  font-size: 14px;
 }
 
 .gm-elsewhere h2 {

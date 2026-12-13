@@ -1,6 +1,7 @@
 import type {
   Annotation,
   AnnotationKind,
+  Bookmark,
   GlimmarkDoc,
   HighlightColor,
   Point,
@@ -207,4 +208,149 @@ export function highlightsToMarkdown(doc: GlimmarkDoc): string {
     lines.push("");
   }
   return lines.join("\n").trimEnd() + "\n";
+}
+
+/** One row per mark, for spreadsheets and other tools. Shared by the CSV and JSON exports. */
+export interface HighlightRow {
+  page: number;
+  kind: AnnotationKind;
+  color: string;
+  text: string;
+  note: string;
+  created: string;
+  updated: string;
+}
+
+/** Every live mark in page order, flattened for export. Drawings have no text and are left out. */
+export function highlightRows(doc: GlimmarkDoc): HighlightRow[] {
+  return activeAnnotations(doc)
+    .filter((a) => a.kind !== "ink")
+    .sort((a, b) => a.page - b.page || a.createdAt - b.createdAt)
+    .map((a) => ({
+      page: a.page,
+      kind: a.kind,
+      color: a.color,
+      text: (a.quote || a.text || "").replace(/\s+/g, " ").trim(),
+      note: a.note ?? "",
+      created: new Date(a.createdAt).toISOString(),
+      updated: new Date(a.updatedAt).toISOString(),
+    }));
+}
+
+/**
+ * Highlights as CSV (RFC 4180, CRLF line ends, a header row). Cells that a spreadsheet would run
+ * as a formula (`=`, `+`, `-`, `@`) get a leading apostrophe.
+ */
+export function highlightsToCsv(doc: GlimmarkDoc): string {
+  return toCsv(CSV_COLUMNS, highlightRows(doc));
+}
+
+const CSV_COLUMNS = ["page", "kind", "color", "text", "note", "created", "updated"] as const;
+
+function toCsv(columns: readonly string[], rows: object[]): string {
+  const cell = (value: unknown) => {
+    let text = String(value ?? "");
+    if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const lines = [columns.join(",")];
+  for (const row of rows) {
+    const values = row as Record<string, unknown>;
+    lines.push(columns.map((c) => cell(values[c])).join(","));
+  }
+  return lines.join("\r\n") + "\r\n";
+}
+
+/** Highlights as JSON: the document's title and one object per mark. */
+export function highlightsToJson(doc: GlimmarkDoc): string {
+  return (
+    JSON.stringify(
+      { title: doc.title ?? null, fingerprint: doc.fingerprint, highlights: highlightRows(doc) },
+      null,
+      2,
+    ) + "\n"
+  );
+}
+
+// --- Whole-library exports: documents with no marks are left out ---
+
+/** Every document's marks in one CSV, with the document's title in the first column. */
+export function libraryHighlightsToCsv(docs: GlimmarkDoc[]): string {
+  const rows = docs.flatMap((doc) =>
+    highlightRows(doc).map((row) => ({ document: doc.title ?? doc.fingerprint, ...row })),
+  );
+  return toCsv(["document", ...CSV_COLUMNS], rows);
+}
+
+/** Every document's marks as JSON: one object per document, as in the single-document export. */
+export function libraryHighlightsToJson(docs: GlimmarkDoc[]): string {
+  const documents = docs
+    .map((doc) => ({
+      title: doc.title ?? null,
+      fingerprint: doc.fingerprint,
+      highlights: highlightRows(doc),
+    }))
+    .filter((d) => d.highlights.length > 0);
+  return JSON.stringify({ documents }, null, 2) + "\n";
+}
+
+/** Every document's highlights as Markdown, one section per document. */
+export function libraryHighlightsToMarkdown(docs: GlimmarkDoc[]): string {
+  const sections = docs
+    .filter((doc) => activeAnnotations(doc).some((a) => a.quote.trim()))
+    .map((doc) => "#" + highlightsToMarkdown(doc).trimEnd());
+  return ["# Highlights", ...sections].join("\n\n") + "\n";
+}
+
+// --- Bookmarks ---------------------------------------------------------------------------------
+
+/**
+ * A page's bookmark always has the id `page-<n>`, so two devices that bookmark the same page make
+ * one bookmark, not two, and removing it on one removes it everywhere.
+ */
+export const bookmarkId = (page: number): string => `page-${page}`;
+
+/** Bookmarks that are not deleted, by page. */
+export function liveBookmarks(doc: GlimmarkDoc): Bookmark[] {
+  return Object.values(doc.bookmarks ?? {})
+    .filter((b) => !b.deleted)
+    .sort((a, b) => a.page - b.page);
+}
+
+export function bookmarkOnPage(doc: GlimmarkDoc, page: number): Bookmark | undefined {
+  const b = doc.bookmarks?.[bookmarkId(page)];
+  return b && !b.deleted ? b : undefined;
+}
+
+/** Bookmarks `page`, or removes its bookmark (as a tombstone, so the removal syncs). */
+export function toggleBookmark(
+  doc: GlimmarkDoc,
+  page: number,
+  deviceId: string,
+  now: number,
+): GlimmarkDoc {
+  const id = bookmarkId(page);
+  const existing = doc.bookmarks?.[id];
+  const next: Bookmark =
+    existing && !existing.deleted
+      ? { ...existing, deleted: true, updatedAt: now, deviceId }
+      : { id, page, createdAt: now, updatedAt: now, deviceId };
+  return { ...doc, bookmarks: { ...doc.bookmarks, [id]: next } };
+}
+
+/** Names a bookmark. An empty label goes back to just the page number. */
+export function renameBookmark(
+  doc: GlimmarkDoc,
+  id: string,
+  label: string,
+  deviceId: string,
+  now: number,
+): GlimmarkDoc {
+  const existing = doc.bookmarks?.[id];
+  if (!existing || existing.deleted) return doc;
+  const clean = label.replace(/\s+/g, " ").trim();
+  const next: Bookmark = { ...existing, updatedAt: now, deviceId };
+  if (clean) next.label = clean;
+  else delete next.label;
+  return { ...doc, bookmarks: { ...doc.bookmarks, [id]: next } };
 }
