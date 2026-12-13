@@ -78,6 +78,20 @@ function ico(pngs) {
   return Buffer.concat([header, ...dir, ...pngs.map((p) => p.data)]);
 }
 
+/** PNG-in-ICNS container (macOS 10.7+): the sizes a Mac app icon is drawn at, 1x and 2x. */
+function icns(pngs) {
+  const chunks = pngs.map(({ type, data }) => {
+    const head = Buffer.alloc(8);
+    head.write(type, 0, "ascii");
+    head.writeUInt32BE(data.length + 8, 4);
+    return Buffer.concat([head, data]);
+  });
+  const head = Buffer.alloc(8);
+  head.write("icns", 0, "ascii");
+  head.writeUInt32BE(8 + chunks.reduce((n, c) => n + c.length, 0), 4);
+  return Buffer.concat([head, ...chunks]);
+}
+
 function out(path, data) {
   mkdirSync(dirname(at(path)), { recursive: true });
   writeFileSync(at(path), data);
@@ -123,7 +137,8 @@ out(
   await raster(svg(`<rect width="512" height="512" fill="${INK}"/>`), 1024),
 );
 
-// Windows (Tauri): the files tauri.conf.json lists. `tauri icon assets/icon-1024.png` would add the rest.
+// Desktop (Tauri, Windows and macOS): the files tauri.conf.json lists. `tauri icon assets/icon-1024.png`
+// would add the rest.
 const t = "apps/windows/src-tauri/icons";
 out(`${t}/32x32.png`, await raster(favicon, 32));
 out(`${t}/128x128.png`, await raster(tile, 128));
@@ -135,6 +150,28 @@ out(
     await Promise.all(
       [16, 24, 32, 48, 64, 128, 256].map(async (size) => ({
         size,
+        data: await raster(size <= 32 ? favicon : tile, size),
+      })),
+    ),
+  ),
+);
+
+// macOS: ic11/ic12 are 16 and 32 at 2x, ic07..ic10 are 128..1024 (ic13/ic14 the 2x of 128/256).
+out(
+  `${t}/icon.icns`,
+  icns(
+    await Promise.all(
+      [
+        ["ic11", 32],
+        ["ic12", 64],
+        ["ic07", 128],
+        ["ic13", 256],
+        ["ic08", 256],
+        ["ic14", 512],
+        ["ic09", 512],
+        ["ic10", 1024],
+      ].map(async ([type, size]) => ({
+        type,
         data: await raster(size <= 32 ? favicon : tile, size),
       })),
     ),

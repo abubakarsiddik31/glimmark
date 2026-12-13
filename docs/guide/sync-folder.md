@@ -20,6 +20,7 @@ Do this once on each device.
 | Device  | How the folder is reached                                                           |
 | ------- | ----------------------------------------------------------------------------------- |
 | Windows | Google Drive for desktop appears as a drive letter, such as `G:\My Drive\Glimmark`. |
+| Mac     | Google Drive for desktop appears under Google Drive in Finder's sidebar.            |
 | Android | The Drive app is a provider in Android's file picker.                               |
 | Web     | Desktop Chrome and Edge only, using the browser's folder access.                    |
 

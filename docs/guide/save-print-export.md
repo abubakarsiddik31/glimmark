@@ -31,4 +31,5 @@ Press `Ctrl` `P` to print the PDF with your marks.
 
 - **Web:** through your browser's print dialog.
 - **Windows:** through the WebView2 print preview, where you can pick "Microsoft Print to PDF".
+- **Mac:** the PDF with your marks opens in Preview, where you print it (`Cmd` `P`) or save it as a PDF.
 - **Android:** through Android's print framework.

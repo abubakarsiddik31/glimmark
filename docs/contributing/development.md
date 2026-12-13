@@ -22,7 +22,7 @@ The web app runs at `http://localhost:5173`. Add `?test-folder` to sync into bro
 | ----------------- | ------------------------------------------------- |
 | `apps/web`        | Web app and PWA, the reference host               |
 | `apps/mobile`     | Android shell (Capacitor)                         |
-| `apps/windows`    | Windows shell (Tauri 2)                           |
+| `apps/windows`    | Desktop shell for Windows and macOS (Tauri 2)     |
 | `packages/core`   | Data model, merge, sync engine, folder storage    |
 | `packages/viewer` | PDF.js rendering, fingerprints, highlight overlay |
 | `packages/app`    | Shared React UI used by all three apps            |
@@ -41,5 +41,5 @@ pnpm build      # CI also builds the web app
 
 ## Other apps
 
-- Windows: see the [Windows README](https://github.com/abubakarsiddik31/glimmark/blob/main/apps/windows/README.md).
+- Windows and macOS: see the [desktop app README](https://github.com/abubakarsiddik31/glimmark/blob/main/apps/windows/README.md).
 - Android: see the [Android README](https://github.com/abubakarsiddik31/glimmark/blob/main/apps/mobile/README.md).

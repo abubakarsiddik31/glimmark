@@ -1,6 +1,9 @@
-# Glimmark for Windows
+# Glimmark for Windows and macOS
 
-A [Tauri 2](https://tauri.app) shell around the shared React app in `packages/app`. It is the same reader
+A [Tauri 2](https://tauri.app) shell around the shared React app in `packages/app`. One app builds for
+Windows (an NSIS installer) and macOS (a `.app` in a `.dmg`); the folder is still called `apps/windows`
+because Windows came first. Most of this page describes Windows; the differences on a Mac are in
+[macOS](#macos). It is the same reader
 as the web app, plus the things a desktop app should do: a native sync folder that never asks for
 permission again, native open and save dialogs, "Open with Glimmark", one window that remembers where it
 was, and a real installer. There is no account, no server and no API key.
@@ -61,6 +64,9 @@ pnpm --filter @glimmark/windows tauri build     # NSIS installer in src-tauri/ta
 pnpm --filter @glimmark/windows tauri build --debug   # faster, unoptimized, DevTools enabled
 ```
 
+On a Mac the same commands build `Glimmark.app` and a `.dmg` in `src-tauri/target/release/bundle/` (see
+[macOS](#macos)).
+
 Checks for this app:
 
 ```sh
@@ -69,23 +75,26 @@ cd apps/windows/src-tauri && cargo test         # Rust: names, atomic writes, re
 cd apps/windows/src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings
 ```
 
-CI builds the installer on every change (`.github/workflows/windows.yml`) and uploads it as an artifact.
+CI builds the Windows installer (`.github/workflows/windows.yml`) and the macOS `.dmg`
+(`.github/workflows/macos.yml`) on every change to this app or the shared packages, and uploads them as
+artifacts.
 
 ### Layout
 
-| Path                            | What                                                                                      |
-| ------------------------------- | ----------------------------------------------------------------------------------------- |
-| `src/`                          | Web side: the `PlatformAdapter` for Windows. Talks to the shell only through `native.ts`. |
-| `src-tauri/src/folder.rs`       | Sync folder: dialog, remembered path, list, read, write by name                           |
-| `src-tauri/src/fsio.rs`         | Atomic write, retries with backoff, reads                                                 |
-| `src-tauri/src/names.rs`        | Which file names are accepted                                                             |
-| `src-tauri/src/watch.rs`        | Folder watcher                                                                            |
-| `src-tauri/src/pdfs.rs`         | Open dialog, command-line files, which PDFs the page may read                             |
-| `src-tauri/src/export.rs`       | Save As                                                                                   |
-| `src-tauri/src/links.rs`        | External links, navigation guard                                                          |
-| `src-tauri/capabilities/`       | What the window may call                                                                  |
-| `src-tauri/installer-hooks.nsh` | "Open with" registration                                                                  |
-| `../../scripts/windows-cdp.mjs` | Dev aid: drive the running window over the DevTools protocol                              |
+| Path                              | What                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------- |
+| `src/`                            | Web side: the desktop `PlatformAdapter`. Talks to the shell only through `native.ts`. |
+| `src-tauri/src/folder.rs`         | Sync folder: dialog, remembered path, list, read, write by name                       |
+| `src-tauri/src/fsio.rs`           | Atomic write, retries with backoff, reads                                             |
+| `src-tauri/src/names.rs`          | Which file names are accepted                                                         |
+| `src-tauri/src/watch.rs`          | Folder watcher                                                                        |
+| `src-tauri/src/pdfs.rs`           | Open dialog, command-line files, which PDFs the page may read                         |
+| `src-tauri/src/export.rs`         | Save As, printing through Preview on macOS                                            |
+| `src-tauri/src/links.rs`          | External links, navigation guard                                                      |
+| `src-tauri/capabilities/`         | What the window may call                                                              |
+| `src-tauri/installer-hooks.nsh`   | "Open with" registration (Windows)                                                    |
+| `src-tauri/tauri.macos.conf.json` | macOS bundle: `.app` and `.dmg`, icon, Finder "Open With" for PDFs                    |
+| `../../scripts/windows-cdp.mjs`   | Dev aid: drive the running window over the DevTools protocol                          |
 
 ### Icons
 
@@ -105,6 +114,60 @@ elease` build, copy it from there.
   with the Visual Studio Build Tools), which is what CI uses.
 - **The first `tauri build` is slow**: it compiles Tauri and embeds the app (about 15 MB of it is OCR data).
   Later builds are incremental. The NSIS tools are downloaded once by Tauri on first use.
+
+## macOS
+
+The same app, built on a Mac. Everything in the table above applies, except:
+
+| Feature         | On macOS                                                                                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sync folder** | The folder dialog opens on Google Drive for desktop: `~/Library/CloudStorage/GoogleDrive-<account>/My Drive` (or an older `/Volumes/GoogleDrive/My Drive` or `~/Google Drive`), and on an existing `Glimmark` folder inside it. |
+| **Safe writes** | macOS has no mandatory file locks, so only busy, interrupted and timed-out operations are retried (a timeout can happen while Drive downloads a file that is only in the cloud). "Permission denied" is reported straight away. |
+| **Live merge**  | The watcher uses FSEvents. If Drive's File Provider does not report a change, periodic sync still runs.                                                                                                                         |
+| **Open with**   | Finder lists Glimmark under **Open With** for PDFs (`LSHandlerRank` Alternate, so it does not become the default). PDFs dropped on the Dock icon open too; they arrive as an Apple event, not on the command line.              |
+| **Shortcuts**   | `Cmd` instead of `Ctrl`. Copy, paste, Quit and full screen come from the standard app menu.                                                                                                                                     |
+| **Print**       | WKWebView ignores `print()` in a page, so `Cmd+P` writes the PDF with your marks to the app's cache and opens it in Preview, where you print it or save it as a PDF.                                                            |
+
+### Install on a Mac
+
+Download `glimmark-macos-dmg` from a [macOS build](https://github.com/abubakarsiddik31/glimmark/actions/workflows/macos.yml),
+unzip it, open the `.dmg` and drag Glimmark to Applications. The build is for Apple Silicon.
+
+The app is not signed with an Apple developer certificate or notarised (it has an ad-hoc signature
+only), so the first start is blocked: choose **Done**, then **System Settings, Privacy & Security,
+Open Anyway**. On macOS 14 and earlier, right-click the app and choose **Open** instead. If macOS says
+the app "is damaged", remove the quarantine flag:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Glimmark.app
+```
+
+### Build on a Mac
+
+Requirements: Node 24, pnpm 10, Rust (stable) and the Xcode Command Line Tools (`xcode-select --install`).
+
+```sh
+pnpm install
+pnpm --filter @glimmark/windows tauri dev       # run with hot reload
+pnpm --filter @glimmark/windows tauri build     # Glimmark.app and a .dmg for this Mac's architecture
+```
+
+For an Intel Mac, build on it, or add the target and build for it from Apple Silicon:
+`rustup target add x86_64-apple-darwin && pnpm --filter @glimmark/windows tauri build --target x86_64-apple-darwin`.
+
+### What has been verified on macOS
+
+On one Apple Silicon Mac (macOS 27): 52 Rust tests and 75 TypeScript tests for this app pass, clippy is clean for
+both the macOS and the Windows target, and a release build produces an ad-hoc signed `Glimmark.app`
+(11 MiB) and `.dmg` (9 MiB) whose Info.plist lists Glimmark as an alternate PDF viewer. Running that
+app with a remembered sync folder restored it at start and wrote the library file; opening a PDF with
+`open -a Glimmark.app paper.pdf` (the Finder "Open With" path) added it to the library and wrote its
+`<fingerprint>.<device>.glimmark.json` file and a byte-identical `pdf.<fingerprint>.glimmark.pdf` copy to
+the folder, with no `.tmp` left.
+
+Not exercised yet: clicking through the UI (highlighting, the folder dialog, printing through Preview),
+a real Google Drive for desktop folder, the FSEvents watcher on Drive's File Provider, and the CI-built
+`.dmg` on a second Mac.
 
 ## Manual test checklist
 

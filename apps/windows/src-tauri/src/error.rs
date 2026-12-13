@@ -36,13 +36,11 @@ impl From<io::Error> for CmdError {
             "not-found"
         } else if fsio::is_disk_full(&e) {
             "full"
+        } else if e.kind() == io::ErrorKind::PermissionDenied {
+            // On Windows this can also be a lock that outlasted every retry.
+            "denied"
         } else if fsio::is_transient(&e) {
-            // Still locked after every retry, or access really is denied.
-            if e.kind() == io::ErrorKind::PermissionDenied {
-                "denied"
-            } else {
-                "busy"
-            }
+            "busy"
         } else {
             "io"
         };
@@ -64,9 +62,21 @@ mod tests {
     fn maps_io_errors_to_codes() {
         let code = |e: io::Error| CmdError::from(e).code;
         assert_eq!(code(io::Error::from(io::ErrorKind::NotFound)), "not-found");
-        assert_eq!(code(io::Error::from_raw_os_error(112)), "full");
-        assert_eq!(code(io::Error::from_raw_os_error(32)), "busy");
-        assert_eq!(code(io::Error::from_raw_os_error(5)), "denied");
+        assert_eq!(code(io::Error::from(io::ErrorKind::StorageFull)), "full");
+        assert_eq!(code(io::Error::from(io::ErrorKind::PermissionDenied)), "denied");
+        assert_eq!(code(io::Error::from(io::ErrorKind::WouldBlock)), "busy");
+        #[cfg(windows)]
+        {
+            assert_eq!(code(io::Error::from_raw_os_error(112)), "full");
+            assert_eq!(code(io::Error::from_raw_os_error(32)), "busy");
+            assert_eq!(code(io::Error::from_raw_os_error(5)), "denied");
+        }
+        #[cfg(unix)]
+        {
+            assert_eq!(code(io::Error::from_raw_os_error(28)), "full"); // ENOSPC
+            assert_eq!(code(io::Error::from_raw_os_error(16)), "busy"); // EBUSY
+            assert_eq!(code(io::Error::from_raw_os_error(13)), "denied"); // EACCES
+        }
         assert_eq!(code(io::Error::from(io::ErrorKind::InvalidData)), "io");
     }
 

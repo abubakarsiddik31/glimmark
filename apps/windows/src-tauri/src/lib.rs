@@ -60,8 +60,20 @@ pub fn run() {
             pdfs::pdf_read,
             pdfs::pdf_pending,
             export::save_file,
+            export::print_pdf,
             links::open_external,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Glimmark");
+        .build(tauri::generate_context!())
+        .expect("error while building Glimmark")
+        .run(|app, event| {
+            // On macOS, "Open With" in Finder and dropping a PDF on the Dock icon arrive as an
+            // event, not on the command line.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                pdfs::handle_paths(app, pdfs::pdf_paths_from_urls(urls));
+                focus_main(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

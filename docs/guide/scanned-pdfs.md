@@ -19,4 +19,4 @@ your device and use it as an invisible layer, so you can search, select and high
 - Accuracy depends on the scan. Straight, high-contrast pages work best.
 - Recognition can take a while on a long document.
 - The recognized text is for reading and searching. It is not written into your original PDF.
-- In the Android and Windows apps the recognition files are bundled, so it works offline.
+- In the Android, Windows and Mac apps the recognition files are bundled, so it works offline.

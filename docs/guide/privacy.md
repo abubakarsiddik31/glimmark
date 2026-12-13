@@ -23,7 +23,7 @@ Whoever can read the sync folder. Glimmark adds no access control of its own, so
 with your Drive sharing settings and account security. Quoted text from your PDFs is stored in those
 files as plain text.
 
-## The Windows app
+## The Windows and Mac apps
 
 The page inside the app can only ask for files by bare name in the one sync folder, never by path.
 Release builds run with a strict content security policy and no developer tools.

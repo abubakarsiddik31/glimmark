@@ -84,6 +84,7 @@ export default defineConfig({
           items: [
             { text: "Web app", link: "/guide/platforms/web" },
             { text: "Windows app", link: "/guide/platforms/windows" },
+            { text: "Mac app", link: "/guide/platforms/macos" },
             { text: "Android app", link: "/guide/platforms/android" },
           ],
         },
