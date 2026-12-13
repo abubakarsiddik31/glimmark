@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createExporter } from "./exporter";
+import { createExporter, printFileName } from "./exporter";
 import { fakeNative } from "./testing";
 
 const bytes = new Uint8Array([1, 2, 3]);
@@ -23,6 +23,22 @@ describe("exporter", () => {
 
   it("leaves printing to the page, which WebView2 handles with its own print preview", () => {
     expect(createExporter(fakeNative().native).print).toBeUndefined();
+  });
+
+  it("on macOS hands the PDF to the shell, which opens it in Preview", async () => {
+    const { native, calls } = fakeNative({ print_pdf: () => null });
+    const exporter = createExporter(native, { printInPreview: true, printName: () => "Paper.pdf" });
+    await exporter.print!(bytes);
+    expect(calls[0]).toMatchObject({
+      command: "print_pdf",
+      headers: { "x-glimmark-name": "Paper.pdf" },
+    });
+  });
+
+  it("names printed copies after the document", () => {
+    expect(printFileName("Paper")).toBe("Paper.pdf");
+    expect(printFileName("Paper.PDF")).toBe("Paper.pdf");
+    expect(printFileName("  ")).toBe("Glimmark.pdf");
   });
 
   it("passes failures on so the app can tell the reader", async () => {

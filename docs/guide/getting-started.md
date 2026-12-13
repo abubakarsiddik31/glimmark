@@ -10,7 +10,7 @@ and saves your marks as small files in a folder you choose, so any device that c
 shows the same marks.
 
 ::: info Where things stand
-The web app works today and is hosted: [open the web app](https://abubakarsiddik31.github.io/glimmark/app/). The Windows and Android apps are
+The web app works today and is hosted: [open the web app](https://abubakarsiddik31.github.io/glimmark/app/). The Windows, Mac and Android apps are
 built but still being tested and have no downloads yet. See [platform support](/reference/platform-support).
 :::
 

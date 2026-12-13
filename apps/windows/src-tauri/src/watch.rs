@@ -1,6 +1,7 @@
 //! Tell the web side when another device's file lands in the sync folder.
 //!
-//! Google Drive for desktop writes the files; Windows reports the change; the app merges the new
+//! Google Drive for desktop writes the files; the system reports the change (ReadDirectoryChangesW
+//! on Windows, FSEvents on macOS); the app merges the new
 //! highlights without waiting for the next periodic sync. If the watcher cannot start (or the
 //! virtual drive does not report changes) nothing breaks: periodic sync still runs.
 
@@ -13,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
-/// Our own writes also make Windows report a change. Ignore those for a moment, so saving a
+/// Our own writes are reported as changes too. Ignore those for a moment, so saving a
 /// highlight does not trigger a pointless sync of everything.
 const OWN_WRITE_WINDOW: Duration = Duration::from_secs(3);
 
@@ -93,7 +94,8 @@ mod tests {
     use super::*;
 
     fn paths(names: &[&str]) -> Vec<PathBuf> {
-        names.iter().map(|n| PathBuf::from(format!("G:\\My Drive\\Glimmark\\{n}"))).collect()
+        let root = std::env::temp_dir().join("My Drive").join("Glimmark");
+        names.iter().map(|n| root.join(n)).collect()
     }
 
     #[test]

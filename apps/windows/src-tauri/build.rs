@@ -15,6 +15,7 @@ fn main() {
         "pdf_read",
         "pdf_pending",
         "save_file",
+        "print_pdf",
         "open_external",
     ];
     tauri_build::try_build(

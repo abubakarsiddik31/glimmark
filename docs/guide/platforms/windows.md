@@ -31,4 +31,6 @@ code-signed, so Windows SmartScreen may say "unknown publisher".
 
 Extra shortcuts: `Ctrl` `O` opens a file, `Ctrl` `W` returns to the library and `F11` toggles full screen.
 
+The same app also runs on a Mac: see the [Mac app](./macos).
+
 Build instructions are in the [Windows README](https://github.com/abubakarsiddik31/glimmark/blob/main/apps/windows/README.md).

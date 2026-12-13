@@ -1,9 +1,12 @@
 //! Saving what the reader produces (a PDF with highlights written into it, a Markdown list of
 //! highlights).
 //!
-//! WebView2 has no download manager worth the name, so the web side hands the bytes here and the
-//! reader picks where they go with the native save dialog. Printing needs nothing from the shell:
-//! the page prints through WebView2's own print preview.
+//! The webviews have no download manager worth the name, so the web side hands the bytes here and
+//! the reader picks where they go with the native save dialog.
+//!
+//! Printing on Windows needs nothing from the shell: the page prints through WebView2's own print
+//! preview. WKWebView on macOS ignores `print()` in a page, so there the PDF goes to Preview
+//! (`print_pdf`), which prints it properly.
 
 use crate::error::CmdError;
 use crate::fsio;
@@ -12,7 +15,8 @@ use percent_encoding::percent_decode_str;
 use std::path::Path;
 use tauri::async_runtime::spawn_blocking;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_dialog::DialogExt;
 
 /// Header carrying the suggested file name, percent-encoded because header values are ASCII.
@@ -87,12 +91,53 @@ pub async fn save_file(app: AppHandle, request: Request<'_>) -> Result<Option<St
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+/// How long a PDF handed to Preview for printing is kept.
+const PRINT_KEEP: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// Write the PDF to the app's cache and open it in Preview, where the reader prints it.
+#[tauri::command]
+pub async fn print_pdf(app: AppHandle, request: Request<'_>) -> Result<(), CmdError> {
+    let bytes = body_bytes(&request)?.to_vec();
+    if bytes.is_empty() {
+        return Err(CmdError::new("io", "nothing to print"));
+    }
+    let name = suggested_name(&request);
+    let dir = app.path().app_cache_dir()?.join("print");
+    let path = spawn_blocking(move || -> std::io::Result<std::path::PathBuf> {
+        std::fs::create_dir_all(&dir)?;
+        remove_older_than(&dir, PRINT_KEEP);
+        fsio::write_atomic(&dir, &name, &bytes)?;
+        Ok(dir.join(name))
+    })
+    .await
+    .map_err(|e| CmdError::new("io", e.to_string()))??;
+    let with = if cfg!(target_os = "macos") { Some("Preview") } else { None };
+    app.opener()
+        .open_path(path.to_string_lossy(), with)
+        .map_err(|e| CmdError::new("io", e.to_string()))
+}
+
+fn remove_older_than(dir: &Path, age: std::time::Duration) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|elapsed| elapsed > age);
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn cleans_names_for_windows() {
+    fn cleans_names_for_any_file_system() {
         assert_eq!(clean_name("Report: Q3/Q4?.pdf"), "Report_ Q3_Q4_.pdf");
         assert_eq!(clean_name("a.pdf"), "a.pdf");
         assert_eq!(clean_name("  spaced  .pdf "), "spaced  .pdf");

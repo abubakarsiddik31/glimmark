@@ -1,0 +1,48 @@
+name: macOS
+
+# Builds the desktop app in apps/windows (one Tauri app for Windows and macOS) on a Mac and
+# publishes an unsigned Apple Silicon .dmg as an artifact. Clippy and rustfmt run in the Windows
+# workflow; the Rust tests run here too, since part of the native side differs per platform.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/windows/**"
+      - "packages/**"
+      - ".github/workflows/macos.yml"
+  pull_request:
+    paths:
+      - "apps/windows/**"
+      - "packages/**"
+      - ".github/workflows/macos.yml"
+  workflow_dispatch:
+
+jobs:
+  dmg:
+    # Apple Silicon. Intel Macs can build from source (see apps/windows/README.md).
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/windows/src-tauri
+      - run: pnpm install --frozen-lockfile
+
+      - run: cargo test
+        working-directory: apps/windows/src-tauri
+      - run: pnpm --filter @glimmark/windows test
+
+      # Unsigned apart from an ad-hoc signature (tauri.macos.conf.json): no Apple developer account.
+      - run: pnpm --filter @glimmark/windows tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glimmark-macos-dmg
+          path: apps/windows/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error

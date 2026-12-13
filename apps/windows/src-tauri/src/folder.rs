@@ -64,7 +64,15 @@ pub struct FolderInfo {
 fn display_name(path: &Path) -> String {
     match path.file_name().and_then(|n| n.to_str()) {
         Some(name) => name.to_owned(),
-        None => path.to_string_lossy().trim_end_matches(['\\', '/']).to_owned(),
+        // A drive root (`G:\\`) or `/`: show the path without the trailing separator, if that
+        // leaves anything.
+        None => {
+            let whole = path.to_string_lossy();
+            match whole.trim_end_matches(['\\', '/']) {
+                "" => whole.into_owned(),
+                trimmed => trimmed.to_owned(),
+            }
+        }
     }
 }
 
@@ -100,13 +108,11 @@ fn settings_file(app: &AppHandle) -> Result<PathBuf, CmdError> {
 
 // --- Finding Google Drive -------------------------------------------------------------------
 
-/// Where Google Drive for desktop puts your files, if it is installed: the `G:` drive (or another
-/// letter) that streams "My Drive", or the `Google Drive` folder in the user profile when it
-/// mirrors files. When a `Glimmark` folder already exists there, that one wins.
-pub fn detect_drive_folder(
-    home: Option<&Path>,
-    exists: &dyn Fn(&Path) -> bool,
-) -> Option<PathBuf> {
+/// Where Google Drive for desktop may keep "My Drive" on Windows: the `G:` drive (or another
+/// letter) when it streams files, or the `Google Drive` folder in the user profile when it
+/// mirrors them.
+#[cfg(windows)]
+pub fn drive_candidates(home: Option<&Path>, _list_dir: &dyn Fn(&Path) -> Vec<PathBuf>) -> Vec<PathBuf> {
     let letters = std::iter::once('G').chain(('D'..='Z').filter(|c| *c != 'G'));
     let mut candidates: Vec<PathBuf> =
         letters.map(|c| PathBuf::from(format!("{c}:\\My Drive"))).collect();
@@ -115,9 +121,56 @@ pub fn detect_drive_folder(
         candidates.push(home.join("Google Drive"));
         candidates.push(home.join("My Drive"));
     }
+    candidates
+}
+
+/// Where Google Drive for desktop may keep "My Drive" on a Mac: one
+/// `~/Library/CloudStorage/GoogleDrive-<account>` folder per signed-in account (a File Provider,
+/// macOS 12.3 and later), the `/Volumes/GoogleDrive` disk older versions mounted, or a mirrored
+/// `~/Google Drive`. "My Drive" has another name in some languages, so the account folder itself
+/// is a candidate too.
+#[cfg(not(windows))]
+pub fn drive_candidates(home: Option<&Path>, list_dir: &dyn Fn(&Path) -> Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(home) = home {
+        let mut accounts: Vec<PathBuf> = list_dir(&home.join("Library").join("CloudStorage"))
+            .into_iter()
+            .filter(|p| {
+                p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("GoogleDrive"))
+            })
+            .collect();
+        accounts.sort();
+        candidates.extend(accounts.iter().map(|a| a.join("My Drive")));
+        candidates.extend(accounts);
+    }
+    candidates.push(PathBuf::from("/Volumes/GoogleDrive/My Drive"));
+    if let Some(home) = home {
+        candidates.push(home.join("Google Drive").join("My Drive"));
+        candidates.push(home.join("Google Drive"));
+    }
+    candidates
+}
+
+/// The first of `candidates` that exists. When a `Glimmark` folder already exists in it, that one
+/// wins.
+pub fn detect_drive_folder(
+    candidates: Vec<PathBuf>,
+    exists: &dyn Fn(&Path) -> bool,
+) -> Option<PathBuf> {
     let root = candidates.into_iter().find(|p| exists(p))?;
     let ours = root.join("Glimmark");
     Some(if exists(&ours) { ours } else { root })
+}
+
+fn home_dir() -> Option<PathBuf> {
+    let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(var).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+fn list_dir(dir: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(dir)
+        .map(|entries| entries.filter_map(|e| e.ok().map(|e| e.path())).collect())
+        .unwrap_or_default()
 }
 
 fn default_dialog_folder(current: Option<PathBuf>) -> Option<PathBuf> {
@@ -126,8 +179,8 @@ fn default_dialog_folder(current: Option<PathBuf>) -> Option<PathBuf> {
             return Some(parent.to_owned());
         }
     }
-    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
-    detect_drive_folder(home.as_deref(), &|p| p.is_dir())
+    let home = home_dir();
+    detect_drive_folder(drive_candidates(home.as_deref(), &list_dir), &|p| p.is_dir())
 }
 
 // --- Choosing and remembering the folder ----------------------------------------------------
@@ -337,41 +390,129 @@ mod tests {
         move |p| set.contains(p)
     }
 
-    #[test]
-    fn finds_the_streaming_drive() {
-        let found = detect_drive_folder(None, &exists_in(&["G:\\My Drive"]));
-        assert_eq!(found, Some(PathBuf::from("G:\\My Drive")));
-    }
-
-    #[test]
-    fn finds_the_drive_under_another_letter() {
-        let found = detect_drive_folder(None, &exists_in(&["H:\\My Drive"]));
-        assert_eq!(found, Some(PathBuf::from("H:\\My Drive")));
+    fn no_listing(_: &Path) -> Vec<PathBuf> {
+        Vec::new()
     }
 
     #[test]
     fn prefers_an_existing_glimmark_folder() {
-        let found =
-            detect_drive_folder(None, &exists_in(&["G:\\My Drive", "G:\\My Drive\\Glimmark"]));
-        assert_eq!(found, Some(PathBuf::from("G:\\My Drive\\Glimmark")));
+        let root = PathBuf::from("drive");
+        let ours = root.join("Glimmark");
+        let found = detect_drive_folder(
+            vec![PathBuf::from("missing"), root.clone()],
+            &|p| p == root || p == ours,
+        );
+        assert_eq!(found, Some(ours));
+        assert_eq!(detect_drive_folder(vec![root.clone()], &|p| p == root), Some(root));
+        assert_eq!(detect_drive_folder(vec![PathBuf::from("missing")], &|_| false), None);
     }
 
-    #[test]
-    fn falls_back_to_the_mirrored_folder_in_the_profile() {
-        let home = PathBuf::from("C:\\Users\\sam");
-        let found = detect_drive_folder(Some(&home), &exists_in(&["C:\\Users\\sam\\Google Drive"]));
-        assert_eq!(found, Some(PathBuf::from("C:\\Users\\sam\\Google Drive")));
+    #[cfg(windows)]
+    mod windows {
+        use super::*;
+
+        fn find(home: Option<&Path>, paths: &[&str]) -> Option<PathBuf> {
+            detect_drive_folder(drive_candidates(home, &no_listing), &exists_in(paths))
+        }
+
+        #[test]
+        fn finds_the_streaming_drive() {
+            assert_eq!(find(None, &["G:\\My Drive"]), Some(PathBuf::from("G:\\My Drive")));
+        }
+
+        #[test]
+        fn finds_the_drive_under_another_letter() {
+            assert_eq!(find(None, &["H:\\My Drive"]), Some(PathBuf::from("H:\\My Drive")));
+        }
+
+        #[test]
+        fn prefers_an_existing_glimmark_folder_on_the_drive() {
+            let found = find(None, &["G:\\My Drive", "G:\\My Drive\\Glimmark"]);
+            assert_eq!(found, Some(PathBuf::from("G:\\My Drive\\Glimmark")));
+        }
+
+        #[test]
+        fn falls_back_to_the_mirrored_folder_in_the_profile() {
+            let home = PathBuf::from("C:\\Users\\sam");
+            let found = find(Some(&home), &["C:\\Users\\sam\\Google Drive"]);
+            assert_eq!(found, Some(PathBuf::from("C:\\Users\\sam\\Google Drive")));
+        }
+
+        #[test]
+        fn finds_nothing_without_google_drive() {
+            assert_eq!(find(Some(Path::new("C:\\Users\\sam")), &[]), None);
+        }
+
+        #[test]
+        fn names_a_folder_and_a_drive_root() {
+            assert_eq!(display_name(Path::new("G:\\My Drive\\Glimmark")), "Glimmark");
+            assert_eq!(display_name(Path::new("G:\\")), "G:");
+        }
     }
 
-    #[test]
-    fn finds_nothing_without_google_drive() {
-        assert_eq!(detect_drive_folder(Some(Path::new("C:\\Users\\sam")), &|_| false), None);
-    }
+    #[cfg(not(windows))]
+    mod mac {
+        use super::*;
 
-    #[test]
-    fn names_a_folder_and_a_drive_root() {
-        assert_eq!(display_name(Path::new("G:\\My Drive\\Glimmark")), "Glimmark");
-        assert_eq!(display_name(Path::new("G:\\")), "G:");
+        const HOME: &str = "/Users/sam";
+        const CLOUD: &str = "/Users/sam/Library/CloudStorage";
+
+        fn accounts(dir: &Path) -> Vec<PathBuf> {
+            if dir != Path::new(CLOUD) {
+                return Vec::new();
+            }
+            ["OneDrive-Personal", "GoogleDrive-sam@example.com"]
+                .iter()
+                .map(|n| dir.join(n))
+                .collect()
+        }
+
+        fn find(paths: &[&str]) -> Option<PathBuf> {
+            detect_drive_folder(drive_candidates(Some(Path::new(HOME)), &accounts), &exists_in(paths))
+        }
+
+        #[test]
+        fn finds_my_drive_in_cloud_storage() {
+            let my_drive = "/Users/sam/Library/CloudStorage/GoogleDrive-sam@example.com/My Drive";
+            assert_eq!(find(&[my_drive]), Some(PathBuf::from(my_drive)));
+            let ours = format!("{my_drive}/Glimmark");
+            assert_eq!(find(&[my_drive, &ours]), Some(PathBuf::from(ours)));
+        }
+
+        #[test]
+        fn ignores_other_cloud_providers() {
+            assert_eq!(find(&["/Users/sam/Library/CloudStorage/OneDrive-Personal"]), None);
+        }
+
+        #[test]
+        fn takes_the_account_folder_when_my_drive_has_another_name() {
+            let account = "/Users/sam/Library/CloudStorage/GoogleDrive-sam@example.com";
+            assert_eq!(find(&[account]), Some(PathBuf::from(account)));
+        }
+
+        #[test]
+        fn falls_back_to_older_drive_versions() {
+            assert_eq!(
+                find(&["/Volumes/GoogleDrive/My Drive"]),
+                Some(PathBuf::from("/Volumes/GoogleDrive/My Drive"))
+            );
+            assert_eq!(
+                find(&["/Users/sam/Google Drive"]),
+                Some(PathBuf::from("/Users/sam/Google Drive"))
+            );
+        }
+
+        #[test]
+        fn finds_nothing_without_google_drive() {
+            let candidates = drive_candidates(Some(Path::new(HOME)), &no_listing);
+            assert_eq!(detect_drive_folder(candidates, &|_| false), None);
+        }
+
+        #[test]
+        fn names_a_folder_and_the_root() {
+            assert_eq!(display_name(Path::new("/Users/sam/My Drive/Glimmark")), "Glimmark");
+            assert_eq!(display_name(Path::new("/")), "/");
+        }
     }
 
     #[test]
@@ -380,7 +521,7 @@ mod tests {
         let file = dir.join("settings.json");
         assert_eq!(read_settings(&file), Settings::default());
 
-        let saved = Settings { sync_folder: Some("G:\\My Drive\\Glimmark".into()) };
+        let saved = Settings { sync_folder: Some("My Drive/Glimmark".into()) };
         write_settings(&file, &saved).unwrap();
         assert_eq!(read_settings(&file), saved);
         assert!(std::fs::read_to_string(&file).unwrap().contains("syncFolder"));

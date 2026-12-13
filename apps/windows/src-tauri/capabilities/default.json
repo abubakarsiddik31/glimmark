@@ -19,6 +19,7 @@
     "allow-pdf-read",
     "allow-pdf-pending",
     "allow-save-file",
+    "allow-print-pdf",
     "allow-open-external"
   ]
 }

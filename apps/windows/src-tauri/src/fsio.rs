@@ -1,8 +1,10 @@
 //! File access that copes with a sync client sitting next to us.
 //!
-//! Google Drive for desktop opens and scans files in the folder it watches, so a rename or a read
-//! can fail for a moment with "sharing violation" or "access denied". Those errors are transient:
-//! every operation here retries them with a growing delay before giving up.
+//! Google Drive for desktop opens and scans files in the folder it watches, so on Windows a rename
+//! or a read can fail for a moment with "sharing violation" or "access denied". On macOS Drive is
+//! a File Provider: a file that is only in the cloud is downloaded when it is first read, which can
+//! time out. Those errors are transient: every operation here retries them with a growing delay
+//! before giving up.
 
 use std::fs;
 use std::io::{self, Write};
@@ -17,33 +19,62 @@ pub const RETRY_DELAYS_MS: [u64; 5] = [40, 120, 300, 700, 1500];
 pub const MAX_READ_BYTES: u64 = 16 * 1024 * 1024;
 
 /// Windows error codes that mean "somebody else has it open right now".
-const ERROR_ACCESS_DENIED: i32 = 5;
-const ERROR_SHARING_VIOLATION: i32 = 32;
-const ERROR_LOCK_VIOLATION: i32 = 33;
-const ERROR_USER_MAPPED_FILE: i32 = 1224;
-const ERROR_HANDLE_DISK_FULL: i32 = 39;
-const ERROR_DISK_FULL: i32 = 112;
+#[cfg(windows)]
+mod codes {
+    pub const ERROR_ACCESS_DENIED: i32 = 5;
+    pub const ERROR_SHARING_VIOLATION: i32 = 32;
+    pub const ERROR_LOCK_VIOLATION: i32 = 33;
+    pub const ERROR_USER_MAPPED_FILE: i32 = 1224;
+    pub const ERROR_HANDLE_DISK_FULL: i32 = 39;
+    pub const ERROR_DISK_FULL: i32 = 112;
+}
 
 /// True for errors that are worth trying again shortly.
+///
+/// On Windows that is mostly a sync client holding the file open (sharing violations, and the
+/// "access denied" a pending delete or a scan produces). macOS has no mandatory locks: there the
+/// transient ones are a busy file, an interrupted call, and a timeout while Google Drive's File
+/// Provider fetches a file that is still only in the cloud.
 pub fn is_transient(e: &io::Error) -> bool {
-    match e.raw_os_error() {
-        Some(
-            ERROR_ACCESS_DENIED
-            | ERROR_SHARING_VIOLATION
-            | ERROR_LOCK_VIOLATION
-            | ERROR_USER_MAPPED_FILE,
-        ) => true,
-        Some(_) => false,
-        None => matches!(
+    #[cfg(windows)]
+    {
+        use codes::*;
+        match e.raw_os_error() {
+            Some(
+                ERROR_ACCESS_DENIED
+                | ERROR_SHARING_VIOLATION
+                | ERROR_LOCK_VIOLATION
+                | ERROR_USER_MAPPED_FILE,
+            ) => true,
+            Some(_) => false,
+            None => matches!(
+                e.kind(),
+                io::ErrorKind::PermissionDenied
+                    | io::ErrorKind::WouldBlock
+                    | io::ErrorKind::Interrupted
+            ),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        matches!(
             e.kind(),
-            io::ErrorKind::PermissionDenied | io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-        ),
+            io::ErrorKind::WouldBlock
+                | io::ErrorKind::Interrupted
+                | io::ErrorKind::ResourceBusy
+                | io::ErrorKind::ExecutableFileBusy
+                | io::ErrorKind::Deadlock
+                | io::ErrorKind::TimedOut
+        )
     }
 }
 
 pub fn is_disk_full(e: &io::Error) -> bool {
-    matches!(e.raw_os_error(), Some(ERROR_DISK_FULL | ERROR_HANDLE_DISK_FULL))
-        || e.kind() == io::ErrorKind::StorageFull
+    #[cfg(windows)]
+    if matches!(e.raw_os_error(), Some(codes::ERROR_DISK_FULL | codes::ERROR_HANDLE_DISK_FULL)) {
+        return true;
+    }
+    matches!(e.kind(), io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded)
 }
 
 /// Run `op`, retrying transient failures after each delay in `delays`. `sleep` is injected so
@@ -209,8 +240,12 @@ mod tests {
         dir
     }
 
+    /// The error a sync client holding the file produces on this platform.
     fn busy() -> io::Error {
-        io::Error::from_raw_os_error(ERROR_SHARING_VIOLATION)
+        #[cfg(windows)]
+        return io::Error::from_raw_os_error(codes::ERROR_SHARING_VIOLATION);
+        #[cfg(not(windows))]
+        return io::Error::from(io::ErrorKind::ResourceBusy);
     }
 
     #[test]
@@ -268,12 +303,28 @@ mod tests {
         assert_eq!(tries.get(), 1);
     }
 
+    #[cfg(windows)]
     #[test]
     fn classifies_errors() {
-        assert!(is_transient(&io::Error::from_raw_os_error(ERROR_SHARING_VIOLATION)));
-        assert!(is_transient(&io::Error::from_raw_os_error(ERROR_ACCESS_DENIED)));
+        assert!(is_transient(&io::Error::from_raw_os_error(codes::ERROR_SHARING_VIOLATION)));
+        assert!(is_transient(&io::Error::from_raw_os_error(codes::ERROR_ACCESS_DENIED)));
         assert!(!is_transient(&io::Error::from_raw_os_error(2))); // file not found
-        assert!(is_disk_full(&io::Error::from_raw_os_error(ERROR_DISK_FULL)));
+        assert!(is_disk_full(&io::Error::from_raw_os_error(codes::ERROR_DISK_FULL)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn classifies_errors() {
+        // errno values are the same on macOS and Linux for these.
+        const EACCES: i32 = 13;
+        const EBUSY: i32 = 16;
+        const ENOSPC: i32 = 28;
+        const EINTR: i32 = 4;
+        assert!(is_transient(&io::Error::from_raw_os_error(EBUSY)));
+        assert!(is_transient(&io::Error::from_raw_os_error(EINTR)));
+        assert!(!is_transient(&io::Error::from_raw_os_error(EACCES)), "permissions do not fix themselves");
+        assert!(!is_transient(&io::Error::from_raw_os_error(2))); // file not found
+        assert!(is_disk_full(&io::Error::from_raw_os_error(ENOSPC)));
     }
 
     #[test]
