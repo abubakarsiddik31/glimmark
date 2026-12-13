@@ -1,5 +1,6 @@
 import type { CatalogEntry } from "@glimmark/core";
 import {
+  Download,
   EllipsisVertical,
   FolderSync,
   Pencil,
@@ -76,8 +77,10 @@ interface Props {
   onDismissElsewhere(entry: CatalogEntry): void;
   /** Highlights and notes matching a search, across every document. */
   findHighlights?(query: string): Promise<HighlightHit[]>;
+  /** Downloads every document's highlights in one file. */
+  onExportHighlights?(format: "md" | "csv" | "json"): void;
   /** Opens a document at a page (a search hit). */
-  onOpenAt?(entry: LibraryEntry, page: number): void;
+  onOpenAt?(entry: LibraryEntry, at: { page: number; annotation: string }): void;
   onAdd(): void;
   onOpen(entry: LibraryEntry): void;
   onRename(entry: LibraryEntry): void;
@@ -89,6 +92,12 @@ interface Props {
   /** Stops syncing with the folder. Everything stays on this device. */
   onStopSyncing?(): void;
 }
+
+const EXPORTS = [
+  ["md", "All highlights as Markdown"],
+  ["csv", "All highlights as CSV (spreadsheet)"],
+  ["json", "All highlights as JSON"],
+] as const;
 
 export function LibraryScreen({
   entries,
@@ -108,6 +117,7 @@ export function LibraryScreen({
   onOpenElsewhere,
   onDismissElsewhere,
   findHighlights,
+  onExportHighlights,
   onOpenAt,
   onAdd,
   onOpen,
@@ -134,6 +144,7 @@ export function LibraryScreen({
     [entries, query, sort, tag],
   );
   const filtering = query.trim() !== "";
+  const anyHighlights = !!highlightCounts && [...highlightCounts.values()].some((n) => n > 0);
   const [hits, setHits] = useState<{ query: string; found: HighlightHit[] }>();
   useEffect(() => {
     const q = query.trim();
@@ -260,6 +271,30 @@ export function LibraryScreen({
                   ))}
                 </select>
               </div>
+              {onExportHighlights && anyHighlights && (
+                <Popover
+                  label="Export all highlights"
+                  icon={<Download {...ICON} />}
+                  text="Export"
+                  align="end"
+                >
+                  {(close) => (
+                    <>
+                      {EXPORTS.map(([format, label]) => (
+                        <MenuItem
+                          key={format}
+                          onClick={() => {
+                            close();
+                            onExportHighlights(format);
+                          }}
+                        >
+                          {label}
+                        </MenuItem>
+                      ))}
+                    </>
+                  )}
+                </Popover>
+              )}
             </div>
 
             {tags.length > 0 && (
@@ -337,7 +372,9 @@ export function LibraryScreen({
                   <button
                     className="gm-hit"
                     style={{ ["--c" as string]: colorToCss(hit.color) }}
-                    onClick={() => onOpenAt(hit.entry, hit.page)}
+                    onClick={() =>
+                      onOpenAt(hit.entry, { page: hit.page, annotation: hit.annotationId })
+                    }
                   >
                     <span className="gm-hit-where">
                       {hit.entry.name} · page {hit.page}

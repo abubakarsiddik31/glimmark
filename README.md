@@ -65,7 +65,7 @@ Works today in the web app:
 - **Read aloud:** uses the voices your browser provides.
 - **Save and print with your marks:** writes highlights and drawings into a copy of the PDF as standard
   annotations, so other apps can read them. Your original is never changed. Highlights also download
-  as Markdown, CSV or JSON.
+  as Markdown, CSV or JSON, one document at a time or the whole library.
 - **Folder sync:** the flow above, on desktop Chrome and Edge. Other browsers can read and highlight
   locally but cannot pick a sync folder yet.
 - **Scanned PDFs:** on-device text recognition makes them searchable, selectable and highlightable.

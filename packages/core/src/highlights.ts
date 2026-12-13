@@ -242,22 +242,22 @@ export function highlightRows(doc: GlimmarkDoc): HighlightRow[] {
  * as a formula (`=`, `+`, `-`, `@`) get a leading apostrophe.
  */
 export function highlightsToCsv(doc: GlimmarkDoc): string {
-  const columns: (keyof HighlightRow)[] = [
-    "page",
-    "kind",
-    "color",
-    "text",
-    "note",
-    "created",
-    "updated",
-  ];
-  const cell = (value: string | number) => {
-    let text = String(value);
+  return toCsv(CSV_COLUMNS, highlightRows(doc));
+}
+
+const CSV_COLUMNS = ["page", "kind", "color", "text", "note", "created", "updated"] as const;
+
+function toCsv(columns: readonly string[], rows: object[]): string {
+  const cell = (value: unknown) => {
+    let text = String(value ?? "");
     if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const lines = [columns.join(",")];
-  for (const row of highlightRows(doc)) lines.push(columns.map((c) => cell(row[c])).join(","));
+  for (const row of rows) {
+    const values = row as Record<string, unknown>;
+    lines.push(columns.map((c) => cell(values[c])).join(","));
+  }
   return lines.join("\r\n") + "\r\n";
 }
 
@@ -270,6 +270,36 @@ export function highlightsToJson(doc: GlimmarkDoc): string {
       2,
     ) + "\n"
   );
+}
+
+// --- Whole-library exports: documents with no marks are left out ---
+
+/** Every document's marks in one CSV, with the document's title in the first column. */
+export function libraryHighlightsToCsv(docs: GlimmarkDoc[]): string {
+  const rows = docs.flatMap((doc) =>
+    highlightRows(doc).map((row) => ({ document: doc.title ?? doc.fingerprint, ...row })),
+  );
+  return toCsv(["document", ...CSV_COLUMNS], rows);
+}
+
+/** Every document's marks as JSON: one object per document, as in the single-document export. */
+export function libraryHighlightsToJson(docs: GlimmarkDoc[]): string {
+  const documents = docs
+    .map((doc) => ({
+      title: doc.title ?? null,
+      fingerprint: doc.fingerprint,
+      highlights: highlightRows(doc),
+    }))
+    .filter((d) => d.highlights.length > 0);
+  return JSON.stringify({ documents }, null, 2) + "\n";
+}
+
+/** Every document's highlights as Markdown, one section per document. */
+export function libraryHighlightsToMarkdown(docs: GlimmarkDoc[]): string {
+  const sections = docs
+    .filter((doc) => activeAnnotations(doc).some((a) => a.quote.trim()))
+    .map((doc) => "#" + highlightsToMarkdown(doc).trimEnd());
+  return ["# Highlights", ...sections].join("\n\n") + "\n";
 }
 
 // --- Bookmarks ---------------------------------------------------------------------------------

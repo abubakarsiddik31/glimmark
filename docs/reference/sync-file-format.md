@@ -31,10 +31,13 @@ One per device. It lists that device's PDFs so other devices can show what they 
 Catalog { version: 1, deviceId: string, entries: Record<fingerprint, {
   fingerprint: string, name: string, numPages: number, page: number, openedAt: number,
   file?: string  // the PDF's copy in the folder, when there is one
+  tags?: string[], tagsAt?: number  // the reader's tags, and when they last changed
 }> }
 ```
 
-A device reads every other device's library file and ignores its own.
+A device reads every other device's library file and ignores its own. `tags` is present whenever
+`tagsAt` is, and may be empty (the tags were removed). The tags with the newest `tagsAt` win, and a
+device takes them into its own library; older versions of Glimmark ignore both fields.
 
 ## PDF copies
 

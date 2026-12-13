@@ -95,6 +95,18 @@ describe("adding PDFs", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("looks damaged");
   });
 
+  it("adds a file once when two adds of it overlap", async () => {
+    const batch = () => [file("Twice.pdf", "%PDF twice-lambda"), file("Other.pdf", "%PDF mu")];
+    render(<GlimmarkApp platform={platform(batch(), batch())} />);
+    await screen.findByText(/start your library|search your library/i);
+    fireEvent.click(addButton());
+    fireEvent.click(addButton());
+    await waitFor(() => expect(screen.queryAllByText("Other", TITLE)).not.toHaveLength(0));
+    await waitFor(() => expect(toastText()).not.toMatch(/Adding/));
+    expect(screen.getAllByText("Twice", TITLE)).toHaveLength(1);
+    expect(screen.getAllByText("Other", TITLE)).toHaveLength(1);
+  });
+
   it("refuses a file that cannot fit and says the device is full", async () => {
     Object.defineProperty(navigator, "storage", {
       configurable: true,

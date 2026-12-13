@@ -69,6 +69,8 @@ interface Props {
   deviceId: string;
   entry: LibraryEntry;
   pdf: LoadedPdf;
+  /** A mark to select as soon as the document's marks are loaded. */
+  focusAnnotation?: string;
   folderName?: string;
   /** Host-provided text recognition; the shared browser engine is used when absent. */
   createOcrEngine?: OcrEngineFactory;
@@ -91,6 +93,7 @@ export function ReaderScreen({
   deviceId,
   entry,
   pdf,
+  focusAnnotation,
   folderName,
   createOcrEngine,
   exporter,
@@ -653,6 +656,15 @@ export function ReaderScreen({
     setActiveId(a.id);
     go(a.page);
   };
+
+  // Opened from a highlight search: select that mark once its marks are loaded. The reader already
+  // opened on its page.
+  const [focusPending, setFocusPending] = useState(!!focusAnnotation);
+  if (focusPending && doc) {
+    setFocusPending(false);
+    const mark = focusAnnotation ? doc.annotations[focusAnnotation] : undefined;
+    if (mark && !mark.deleted) setActiveId(mark.id);
+  }
 
   // Page changes are announced to screen readers once scrolling settles, not on every step.
   const [spoken, setSpoken] = useState(page);

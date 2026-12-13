@@ -7,6 +7,8 @@ import {
   libraryTags,
   progressOf,
   searchHighlights,
+  toCatalogEntry,
+  withSyncedTags,
 } from "./libraryModel";
 import type { LibraryEntry } from "./storage";
 
@@ -147,5 +149,37 @@ describe("tags", () => {
     expect(names(arrangeLibrary(tagged, "", "recent", "FICTION"))).toEqual(["Novel"]);
     expect(names(arrangeLibrary(tagged, "career", "recent"))).toEqual(["Deep Work"]);
     expect(names(arrangeLibrary(tagged, "", "recent", "none"))).toEqual([]);
+  });
+});
+
+describe("synced tags", () => {
+  const remote = (id: string, tags: string[], tagsAt: number) =>
+    [id, { ...toCatalogEntry(entry(id, 1, 2, 1)), tags, tagsAt }] as const;
+
+  it("are published only once they have been set here", () => {
+    expect(toCatalogEntry(entry("A", 1, 2, 1))).not.toHaveProperty("tags");
+    const cleared = { ...entry("A", 1, 2, 1), tagsAt: 4 };
+    expect(toCatalogEntry(cleared)).toMatchObject({ tags: [], tagsAt: 4 });
+  });
+
+  it("replace this device's when another device changed them later", () => {
+    const mine = [
+      { ...entry("A", 1, 2, 1), tags: ["mine"], tagsAt: 5 },
+      { ...entry("B", 1, 2, 1), tags: ["mine"], tagsAt: 5 },
+      entry("C", 1, 2, 1),
+    ];
+    const shelf = new Map([
+      remote("A", ["theirs"], 9),
+      remote("B", ["older"], 3),
+      remote("C", [], 7),
+    ]);
+    const changed = withSyncedTags(mine, shelf);
+    expect(changed.map((e) => [e.id, e.tags, e.tagsAt])).toEqual([
+      ["A", ["theirs"], 9],
+      ["C", undefined, 7],
+    ]);
+    // Applying them leaves nothing more to take.
+    const applied = mine.map((e) => changed.find((c) => c.id === e.id) ?? e);
+    expect(withSyncedTags(applied, shelf)).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { activeAnnotations, type GlimmarkDoc } from "@glimmark/core";
+import { activeAnnotations, newerTags, type CatalogEntry, type GlimmarkDoc } from "@glimmark/core";
 import type { LibraryEntry } from "./storage";
 
 export type SortKey = "recent" | "title" | "progress";
@@ -122,4 +122,32 @@ export function libraryTags(entries: LibraryEntry[]): string[] {
       if (!byKey.has(t.toLocaleLowerCase())) byKey.set(t.toLocaleLowerCase(), t);
   }
   return [...byKey.values()].sort((a, b) => collator.compare(a, b));
+}
+
+/** This device's documents as its catalog lists them for other devices. */
+export function toCatalogEntry(e: LibraryEntry): CatalogEntry {
+  return {
+    fingerprint: e.id,
+    name: e.name,
+    numPages: e.numPages,
+    page: e.page,
+    openedAt: e.openedAt,
+    ...(e.tagsAt !== undefined ? { tags: e.tags ?? [], tagsAt: e.tagsAt } : {}),
+  };
+}
+
+/** The documents whose tags another device changed more recently, with those tags in place. */
+export function withSyncedTags(
+  entries: LibraryEntry[],
+  shelf: ReadonlyMap<string, CatalogEntry>,
+): LibraryEntry[] {
+  const changed: LibraryEntry[] = [];
+  for (const entry of entries) {
+    const newer = newerTags(entry.tagsAt, shelf.get(entry.id));
+    if (!newer) continue;
+    const next: LibraryEntry = { ...entry, tags: newer.tags, tagsAt: newer.tagsAt };
+    if (newer.tags.length === 0) delete next.tags;
+    changed.push(next);
+  }
+  return changed;
 }

@@ -22,6 +22,9 @@ The same menu can download the original PDF, or your highlights and notes as:
 
 Drawings have no text, so they are left out of CSV and JSON.
 
+To get the highlights of every document in one file, choose **Export** in the library. The CSV then
+has a `document` column with each document's title.
+
 ## Print
 
 Press `Ctrl` `P` to print the PDF with your marks.

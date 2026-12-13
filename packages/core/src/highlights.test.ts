@@ -5,6 +5,9 @@ import {
   highlightsToCsv,
   highlightsToJson,
   highlightsToMarkdown,
+  libraryHighlightsToCsv,
+  libraryHighlightsToJson,
+  libraryHighlightsToMarkdown,
   liveAnnotations,
   normalizeRects,
   removeAnnotation,
@@ -276,5 +279,36 @@ describe("CSV and JSON export", () => {
     expect(parsed.title).toBe("Book");
     expect(parsed.highlights.map((h: { page: number }) => h.page)).toEqual([1, 4]);
     expect(parsed.highlights[0]).toMatchObject({ kind: "highlight", note: "formula-looking" });
+  });
+});
+
+describe("whole-library export", () => {
+  const book = (fp: string, title: string, quote?: string) => {
+    const doc = emptyDoc(fp, title);
+    return quote
+      ? addAnnotation(doc, { id: `${fp}-1`, page: 2, rects: [], quote, color: "pink" }, "pc", 1)
+      : doc;
+  };
+  const docs = [
+    book("a", "Novel", "First line"),
+    book("b", "Empty"),
+    book("c", "Paper", "@result"),
+  ];
+
+  it("puts each mark on a row with its document's title", () => {
+    const lines = libraryHighlightsToCsv(docs).split("\r\n");
+    expect(lines[0]).toBe("document,page,kind,color,text,note,created,updated");
+    expect(lines[1]).toMatch(/^Novel,2,highlight,pink,First line,,/);
+    expect(lines[2]).toMatch(/^Paper,2,highlight,pink,'@result,,/);
+    expect(lines).toHaveLength(4);
+  });
+
+  it("lists documents that have marks in JSON and Markdown", () => {
+    const parsed = JSON.parse(libraryHighlightsToJson(docs));
+    expect(parsed.documents.map((d: { title: string }) => d.title)).toEqual(["Novel", "Paper"]);
+    const md = libraryHighlightsToMarkdown(docs);
+    expect(md.startsWith("# Highlights\n\n## Novel\n")).toBe(true);
+    expect(md).toContain("## Paper");
+    expect(md).not.toContain("Empty");
   });
 });

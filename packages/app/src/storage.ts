@@ -13,8 +13,10 @@ export interface LibraryEntry {
   /** How far down that page the reader was, 0..1. Absent in entries saved by older versions. */
   offset?: number;
   openedAt: number;
-  /** The reader's own labels for sorting the library, e.g. "work". Kept on this device. */
+  /** The reader's own labels for sorting the library, e.g. "work". Synced with the catalog. */
   tags?: string[];
+  /** When the tags last changed, here or on a device they were synced from. */
+  tagsAt?: number;
 }
 
 /**
