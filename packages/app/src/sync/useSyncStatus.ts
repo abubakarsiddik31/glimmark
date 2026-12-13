@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { CatalogEntry } from "@glimmark/core";
-import type { SyncManager, SyncStatus } from "./SyncManager";
+import type { SyncManager, SyncStatus, UploadState } from "./SyncManager";
 
 export function useSyncStatus(manager: SyncManager): SyncStatus {
   return useSyncExternalStore(manager.subscribe, manager.getStatus);
@@ -9,6 +9,11 @@ export function useSyncStatus(manager: SyncManager): SyncStatus {
 /** Every document any synced device has. */
 export function useShelf(manager: SyncManager): ReadonlyMap<string, CatalogEntry> {
   return useSyncExternalStore(manager.subscribeShelf, manager.getShelf);
+}
+
+/** Copies of this device's PDFs in the folder, and uploads under way. */
+export function useUploads(manager: SyncManager): UploadState {
+  return useSyncExternalStore(manager.subscribeUploads, manager.getUploads);
 }
 
 /** "just now", "2 min ago", "3 h ago". */

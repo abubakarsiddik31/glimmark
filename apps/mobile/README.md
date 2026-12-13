@@ -20,8 +20,9 @@ in Android's own file picker. No sign-in, no API keys.
   the provider says so) when a file changes.
 - **Follows you across devices:** each device also writes a small `library.<deviceId>.glimmark.json`
   listing what it has. Documents you opened on your PC show up under **On your other devices** with
-  your page, and opening one asks for the PDF (if you already have it on the phone it opens straight
-  away at the page you left off). Edits keep their order even when the phone's clock is wrong, and
+  your page. Opening one downloads the copy of the PDF Glimmark keeps in the folder
+  (`pdf.<fingerprint>.glimmark.pdf`) and opens it at the page you left off; without a copy it asks
+  for the PDF. Edits keep their order even when the phone's clock is wrong, and
   deleted highlights are forgotten after 90 days.
 - **Add PDFs:** the system picker (several at once), **Open with Glimmark** from Files, Drive, Gmail
   and browsers, and **Share to Glimmark**. A PDF opened while the app is running is added to the

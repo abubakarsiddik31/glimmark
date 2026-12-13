@@ -179,3 +179,64 @@ describe("two devices over one provider", () => {
     expect(Object.keys(merged?.annotations ?? {}).sort()).toEqual(["a", "b"]);
   });
 });
+
+describe("SafFolder PDF copies", () => {
+  const pdf = (n: number) => Uint8Array.from({ length: n }, (_, i) => (i * 7) % 256);
+
+  it("writes a copy in pieces as a PDF and reads it back whole", async () => {
+    const { plugin, folder } = setup();
+    const data = pdf(1_300_000); // more than two chunks
+    await folder.writeBytes!("pdf.abc.glimmark.pdf", data);
+    expect(plugin.calls).toContain("beginFolderWrite:pdf.abc.glimmark.pdf:application/pdf");
+    expect(plugin.calls.filter((c) => c === "writeOutput").length).toBeGreaterThan(1);
+    expect(await folder.list()).toContain("pdf.abc.glimmark.pdf");
+    expect(await folder.readBytes!("pdf.abc.glimmark.pdf")).toEqual(data);
+    expect(plugin.openStreams()).toBe(0);
+  });
+
+  it("answers undefined for a copy that is not there", async () => {
+    const { folder } = setup();
+    expect(await folder.readBytes!("pdf.missing.glimmark.pdf")).toBeUndefined();
+  });
+
+  it("gives up a write that fails half way, removing what was written", async () => {
+    const plugin = new FakeSaf();
+    const writeOutput = plugin.writeOutput.bind(plugin);
+    let pieces = 0;
+    plugin.writeOutput = async (o) => {
+      if (++pieces === 2) throw { code: "IO", message: "Drive is full" };
+      return writeOutput(o);
+    };
+    const folder = new SafFolder(plugin, () => "content://tree/1");
+    await expect(folder.writeBytes!("pdf.abc.glimmark.pdf", pdf(1_300_000))).rejects.toThrow();
+    expect(plugin.aborted).toHaveLength(1);
+    expect(await folder.list()).not.toContain("pdf.abc.glimmark.pdf");
+  });
+
+  it("has no binary methods when the plugin cannot stream", () => {
+    const plugin = new FakeSaf();
+    const bare = {
+      listFiles: plugin.listFiles.bind(plugin),
+      readFile: plugin.readFile.bind(plugin),
+      writeFile: plugin.writeFile.bind(plugin),
+    };
+    const folder = new SafFolder(bare, () => "content://tree/1");
+    expect(folder.readBytes).toBeUndefined();
+    expect(folder.writeBytes).toBeUndefined();
+  });
+});
+
+describe("SafFolder limits and deletes", () => {
+  it("has a lower size limit than the other hosts", () => {
+    const { folder } = setup();
+    expect(folder.maxBinaryBytes).toBe(100 * 1024 * 1024);
+  });
+
+  it("deletes PDF copies by name and refuses anything else", async () => {
+    const { plugin, folder } = setup();
+    plugin.seedBinary("pdf.abc.glimmark.pdf", new Uint8Array([1]));
+    await folder.remove!("pdf.abc.glimmark.pdf");
+    expect(await folder.list()).toEqual([]);
+    await expect(folder.remove!("a.d1.glimmark.json")).rejects.toThrow(SafError);
+  });
+});

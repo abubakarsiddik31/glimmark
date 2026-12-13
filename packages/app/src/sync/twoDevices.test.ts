@@ -13,7 +13,7 @@ import {
 import { mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SyncManager } from "./SyncManager";
 
 /** A real folder on disk, like the one Google Drive for desktop keeps in sync. */
@@ -30,6 +30,21 @@ class DiskFolder implements FolderAdapter {
   }
   async write(name: string, content: string) {
     await writeFile(join(this.dir, name), content, "utf8");
+  }
+}
+
+/** The same folder, able to hold copies of the PDFs too. */
+class BinaryDiskFolder extends DiskFolder {
+  async readBytes(name: string) {
+    try {
+      return new Uint8Array(await readFile(join(this.dir, name)));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw e;
+    }
+  }
+  async writeBytes(name: string, data: Uint8Array) {
+    await writeFile(join(this.dir, name), data);
   }
 }
 
@@ -180,5 +195,114 @@ describe("two devices through one real folder", () => {
     expect(phone.manager.getShelf().size).toBe(1);
     phone.manager.setFolder(new DiskFolder(await mkdtemp(join(tmpdir(), "glimmark-other-"))));
     expect(phone.manager.getShelf().size).toBe(0);
+  });
+
+  describe("copies of the PDFs", () => {
+    const novel = { fingerprint: "fpB", name: "Novel", numPages: 300, page: 40, openedAt: 20 };
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]);
+
+    function withPdfs(folder: FolderAdapter, id: string, library: CatalogEntry[], on = true) {
+      const local = new MemLocal();
+      const pdfs = new Map(library.map((e) => [e.fingerprint, bytes]));
+      const manager = new SyncManager(local, id, Date.now, async () => library, {
+        read: async (fp) => pdfs.get(fp),
+        enabled: () => on,
+      });
+      manager.setFolder(folder);
+      return { local, manager };
+    }
+
+    it("lets the phone open a PDF that only the PC had", async () => {
+      const folder = new BinaryDiskFolder(dir);
+      const pc = withPdfs(folder, "pc", [novel]);
+      await pc.manager.syncAll();
+      await pc.manager.whenUploadsDone();
+      expect(await readdir(dir)).toContain("pdf.fpB.glimmark.pdf");
+      expect(pc.manager.getUploads()).toMatchObject({ checked: true, error: undefined });
+      expect(pc.manager.getUploads().copied.has("fpB")).toBe(true);
+
+      const phone = withPdfs(folder, "phone", []);
+      await phone.manager.syncAll();
+      const shelved = phone.manager.getShelf().get("fpB");
+      expect(shelved?.file).toBe("pdf.fpB.glimmark.pdf");
+      expect(phone.manager.canFetchPdfs()).toBe(true);
+      expect(await phone.manager.fetchPdf(shelved!.file!)).toEqual(bytes);
+    });
+
+    it("uploads nothing while copying is off, but still lists copies already there", async () => {
+      const folder = new BinaryDiskFolder(dir);
+      const pc = withPdfs(folder, "pc", [novel], false);
+      await pc.manager.syncAll();
+      await pc.manager.whenUploadsDone();
+      expect(await readdir(dir)).not.toContain("pdf.fpB.glimmark.pdf");
+
+      await writeFile(join(dir, "pdf.fpB.glimmark.pdf"), bytes);
+      await pc.manager.syncAll();
+      const phone = withPdfs(folder, "phone", []);
+      await phone.manager.syncAll();
+      expect(phone.manager.getShelf().get("fpB")?.file).toBe("pdf.fpB.glimmark.pdf");
+    });
+
+    it("never holds up a highlight sync behind an upload", async () => {
+      const folder = new BinaryDiskFolder(dir);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const local = new MemLocal();
+      const manager = new SyncManager(local, "pc", Date.now, async () => [novel], {
+        read: async () => {
+          await gate; // a slow PDF read, standing in for a big upload
+          return bytes;
+        },
+        enabled: () => true,
+      });
+      manager.setFolder(folder);
+      await manager.syncAll(); // starts the upload, which is stuck on the gate
+      await vi.waitFor(() => expect(manager.getUploads().progress).toEqual({ done: 0, total: 1 }));
+      await local.put(mark("a", "pc", 1));
+      await manager.syncDoc("fp1"); // finishes although the upload hasn't
+      expect(await readdir(dir)).toContain("fp1.pc.glimmark.json");
+      expect(await readdir(dir)).not.toContain("pdf.fpB.glimmark.pdf");
+      release();
+      await manager.whenUploadsDone();
+      expect(await readdir(dir)).toContain("pdf.fpB.glimmark.pdf");
+      expect(manager.getUploads().progress).toBeUndefined();
+    });
+
+    it("deletes a copy only after no device has listed it for a week", async () => {
+      const folder = new BinaryDiskFolder(dir) as BinaryDiskFolder & {
+        remove(name: string): Promise<void>;
+      };
+      folder.remove = (name) => rm(join(dir, name));
+      await writeFile(join(dir, "pdf.gone.glimmark.pdf"), bytes);
+      let now = 1_000;
+      const manager = new SyncManager(
+        new MemLocal(),
+        "pc",
+        () => now,
+        async () => [],
+        {
+          read: async () => undefined,
+          enabled: () => true,
+        },
+      );
+      manager.setFolder(folder);
+      await manager.syncAll();
+      now += 6 * 24 * 3600 * 1000;
+      await manager.syncAll();
+      expect(await readdir(dir)).toContain("pdf.gone.glimmark.pdf");
+      now += 2 * 24 * 3600 * 1000;
+      await manager.syncAll();
+      expect(await readdir(dir)).not.toContain("pdf.gone.glimmark.pdf");
+    });
+
+    it("reads only Glimmark's own copies, and nothing from a text-only folder", async () => {
+      const phone = withPdfs(new BinaryDiskFolder(dir), "phone", []);
+      await writeFile(join(dir, "secret.pdf"), bytes);
+      expect(await phone.manager.fetchPdf("secret.pdf")).toBeUndefined();
+
+      const plain = withPdfs(new DiskFolder(dir), "phone", []);
+      expect(plain.manager.canFetchPdfs()).toBe(false);
+      expect(await plain.manager.fetchPdf("pdf.fpB.glimmark.pdf")).toBeUndefined();
+    });
   });
 });

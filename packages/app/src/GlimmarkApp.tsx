@@ -16,9 +16,9 @@ import { ReaderCrashed } from "./ReaderCrashed";
 import { RenameDialog } from "./RenameDialog";
 import type { CatalogEntry } from "@glimmark/core";
 import { openStorage, type LibraryEntry, type Storage } from "./storage";
-import { usePref } from "./usePref";
+import { readPref, usePref, writePref } from "./usePref";
 import { SyncManager } from "./sync/SyncManager";
-import { useShelf, useSyncStatus } from "./sync/useSyncStatus";
+import { useShelf, useSyncStatus, useUploads } from "./sync/useSyncStatus";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { ToastView, useToast } from "./ui/Toast";
 import { useFileDrop, type DroppedFiles } from "./useFileDrop";
@@ -35,6 +35,12 @@ interface Session {
   deviceId: string;
   manager: SyncManager;
 }
+
+/** The setting that keeps a copy of each PDF in the sync folder. On unless turned off. */
+const COPY_PDFS_PREF = "copyPdfsToFolder";
+
+/** A PDF on its way into the library, with the name to give it when it differs from its file's. */
+type IncomingPdf = PickedPdf & { title?: string };
 
 const BACKGROUND_SYNC_MS = 2 * 60 * 1000;
 const MIN_TRIGGER_GAP_MS = 5000;
@@ -113,6 +119,14 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
               page: e.page,
               openedAt: e.openedAt,
             })),
+          {
+            read: (id) => storage.getPdf(id),
+            enabled: () => readPref(COPY_PDFS_PREF, true),
+            orphans: {
+              load: () => readPref<Record<string, number>>("pdfCopyOrphans", {}),
+              save: (seen) => writePref("pdfCopyOrphans", seen),
+            },
+          },
         );
         setSession({ storage, deviceId, manager });
         setEntries(list);
@@ -348,7 +362,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
   );
 
   const addFiles = useCallback(
-    async (files: PickedPdf[], skipped: string[] = []) => {
+    async (files: IncomingPdf[], skipped: string[] = []) => {
       if (!session) return;
       const failures: { name: string; message: string; quota: boolean }[] = [];
       const added: LibraryEntry[] = [];
@@ -381,7 +395,7 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
 
           const entry: LibraryEntry = {
             id: pdf.fingerprint,
-            name: pdf.title?.trim() || file.name.replace(/\.pdf$/i, ""),
+            name: file.title?.trim() || pdf.title?.trim() || file.name.replace(/\.pdf$/i, ""),
             numPages: pdf.numPages,
             page: 1,
             openedAt: Date.now(),
@@ -462,11 +476,51 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
     addFilesRef.current = addFiles;
   });
 
-  function openElsewhere(entry: CatalogEntry) {
-    notify.show(
-      `Add “${entry.name}” on this device to open it. Your highlights and place are waiting.`,
-      { action: { label: "Add PDF", run: () => void add() } },
-    );
+  const [copyPdfs, setCopyPdfs] = usePref<boolean>(COPY_PDFS_PREF, true);
+  const canFetchPdfs = !!folder && !!manager?.canFetchPdfs();
+  const uploads = useUploads(manager ?? NO_MANAGER);
+
+  function changeCopyPdfs(on: boolean) {
+    setCopyPdfs(on);
+    // Turning it on uploads what is missing now rather than at the next background sync.
+    if (on) void session?.manager.syncAll();
+  }
+
+  function askToAdd(entry: CatalogEntry, message: string) {
+    notify.show(message, { action: { label: "Add PDF", run: () => void add() } });
+  }
+
+  async function openElsewhere(entry: CatalogEntry) {
+    if (!session || opening) return;
+    if (!entry.file || !session.manager.canFetchPdfs()) {
+      askToAdd(
+        entry,
+        `Add “${entry.name}” on this device to open it. Your highlights and place are waiting.`,
+      );
+      return;
+    }
+    setOpening(entry.fingerprint);
+    let bytes: Uint8Array | undefined;
+    try {
+      bytes = await session.manager.fetchPdf(entry.file);
+    } catch {
+      bytes = undefined;
+    } finally {
+      setOpening(undefined);
+    }
+    if (!bytes) {
+      askToAdd(
+        entry,
+        `“${entry.name}” isn't in your sync folder on this device yet. Drive may still be downloading it: try again in a moment, or add the PDF yourself.`,
+      );
+      return;
+    }
+    // Bring its highlights and place across first, so it opens where you stopped.
+    await session.manager.syncDoc(entry.fingerprint).catch(() => undefined);
+    const data = bytes;
+    await addFiles([
+      { name: `${entry.name}.pdf`, title: entry.name, size: data.length, read: async () => data },
+    ]);
   }
 
   async function add() {
@@ -681,7 +735,11 @@ export function GlimmarkApp({ platform }: { platform: PlatformAdapter }) {
           onAdd={() => void add()}
           onOpen={(e) => void openEntry(e)}
           elsewhere={elsewhere}
-          onOpenElsewhere={openElsewhere}
+          canFetchElsewhere={canFetchPdfs}
+          copyPdfs={canFetchPdfs ? copyPdfs : undefined}
+          uploads={canFetchPdfs && copyPdfs && status.kind !== "off" ? uploads : undefined}
+          onCopyPdfs={changeCopyPdfs}
+          onOpenElsewhere={(e) => void openElsewhere(e)}
           onDismissElsewhere={(e) => setDismissed([...dismissed, e.fingerprint])}
           onRename={setRenaming}
           onRemove={removeEntry}

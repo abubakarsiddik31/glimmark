@@ -44,8 +44,9 @@ The installer is not code-signed yet, so Windows SmartScreen may say "unknown pu
 4. In Glimmark, choose **Choose folder** in the library and pick that folder. Do the same on your other
    computers, and on your phone with the Android app.
 
-Glimmark only reads and writes its own `*.glimmark.json` files in that folder. Your PDFs are not copied
-there.
+Glimmark only reads and writes its own files in that folder: the `*.glimmark.json` sync files, and one
+`pdf.<fingerprint>.glimmark.pdf` copy of each PDF so your other devices can open it (untick **Keep a
+copy of each PDF here** to stop that).
 
 ## Develop
 

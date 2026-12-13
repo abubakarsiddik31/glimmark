@@ -128,3 +128,58 @@ describe("native folder support", () => {
     await vi.waitFor(() => expect(fake.listenerCount("folder-changed")).toBe(0));
   });
 });
+
+describe("PDF copies in the native folder", () => {
+  const name = "pdf.a1b2c3.glimmark.pdf";
+
+  it("sends a copy as raw bytes with its name in a header, and reads it back", async () => {
+    const stored = new Map<string, Uint8Array>();
+    const { native, calls } = fakeNative({
+      folder_write_bytes: (a) =>
+        void stored.set(
+          decodeURIComponent(a!["x-glimmark-name"] as string),
+          a!.bytes as Uint8Array,
+        ),
+      folder_read_bytes: (a) => (stored.get(a!.name as string) ?? new Uint8Array()).buffer,
+    });
+    const folder = createNativeFolder(native);
+    const data = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    await folder.writeBytes!(name, data);
+    expect(calls[0]).toMatchObject({
+      command: "folder_write_bytes",
+      headers: { "x-glimmark-name": name },
+    });
+    expect(await folder.readBytes!(name)).toEqual(data);
+  });
+
+  it("reads an empty answer as 'not there yet'", async () => {
+    const { native } = fakeNative({ folder_read_bytes: () => new ArrayBuffer(0) });
+    expect(await createNativeFolder(native).readBytes!(name)).toBeUndefined();
+  });
+
+  it("refuses anything but a PDF copy name before calling the shell", async () => {
+    const { native, calls } = fakeNative({});
+    const folder = createNativeFolder(native);
+    for (const bad of [
+      "..\\x.glimmark.pdf",
+      "holiday.pdf",
+      "a.dev.glimmark.json",
+      "pdf..glimmark.pdf",
+    ]) {
+      await expect(folder.readBytes!(bad)).rejects.toThrow();
+      await expect(folder.writeBytes!(bad, new Uint8Array([1]))).rejects.toThrow();
+    }
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("removing PDF copies", () => {
+  it("sends only copy names to the shell", async () => {
+    const { native, calls } = fakeNative({ folder_remove: () => undefined });
+    const folder = createNativeFolder(native);
+    await folder.remove!("pdf.abc.glimmark.pdf");
+    expect(calls).toEqual([{ command: "folder_remove", args: { name: "pdf.abc.glimmark.pdf" } }]);
+    await expect(folder.remove!("a.dev.glimmark.json")).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+});

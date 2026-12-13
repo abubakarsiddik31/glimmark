@@ -114,7 +114,19 @@ document, Glimmark merges every file that starts with `<fingerprint>.`, which is
 commutative, associative and idempotent. Unreadable or half-synced files are skipped and picked up on a
 later sync. Stray conflict copies still merge correctly.
 
-PDFs are not copied into the folder; they stay wherever the user keeps them.
+A copy of each PDF can sit in the folder too, as `pdf.<fingerprint>.glimmark.pdf` (`pdfCopies.ts`).
+It is how a device that never had a PDF opens it from **On your other devices**. The name comes from
+the fingerprint, so every device agrees on it, the first device to have the PDF uploads it, and a copy
+that exists is never rewritten. It does not start with `<fingerprint>.` or `library.`, so neither the
+highlight store nor the catalog reads it, but it contains `.glimmark`, so every host's file rules
+cover it. Binary access is optional on `FolderAdapter` (`readBytes`, `writeBytes`): a host without it
+still syncs highlights. Each sync records the copies that exist in the catalog's `file` field and
+starts a separate upload loop for missing ones, so a large upload never waits in front of a highlight
+sync; a round that uploads anything republishes the catalog. The reader can turn uploading off;
+copies already there are still listed. A copy that no device's catalog has listed for 7 days is
+deleted (`orphanedCopies`, with the first-seen times kept on the device), because a sync service can
+deliver a copy before the catalog that lists it. Hosts can declare a lower size limit
+(`maxBinaryBytes`): Android uses 100 MB, since every byte crosses the bridge as base64.
 
 ## Merge and sync algorithm (ADR-003)
 

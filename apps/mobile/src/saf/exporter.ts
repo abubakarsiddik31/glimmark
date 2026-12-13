@@ -9,8 +9,8 @@ type ExportPlugin = Pick<
 >;
 
 /** Sends the bytes to the native side piece by piece, then completes (or abandons) the file. */
-async function pump(
-  plugin: ExportPlugin,
+export async function pump(
+  plugin: Pick<GlimmarkSafPlugin, "writeOutput" | "finishOutput" | "abortOutput">,
   handle: string,
   bytes: Uint8Array,
   chunkBytes: number,

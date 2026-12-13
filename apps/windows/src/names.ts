@@ -31,6 +31,15 @@ export function badWriteName(name: string): string | undefined {
   return undefined;
 }
 
+/** Why `name` is not a PDF copy, `pdf.<fingerprint>.glimmark.pdf`, or undefined when it is one. */
+export function badPdfCopyName(name: string): string | undefined {
+  const bad = badFileName(name);
+  if (bad) return bad;
+  return /^pdf\.[A-Za-z0-9_-]{1,128}\.glimmark\.pdf$/.test(name)
+    ? undefined
+    : "not a Glimmark PDF copy";
+}
+
 /** Why `name` may not be read: the same plain-name rules, and it has to be a Glimmark file. */
 export function badReadName(name: string): string | undefined {
   return badFileName(name) ?? (name.includes(".glimmark") ? undefined : "not a Glimmark sync file");

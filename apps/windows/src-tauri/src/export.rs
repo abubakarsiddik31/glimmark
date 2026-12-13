@@ -16,9 +16,9 @@ use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
 /// Header carrying the suggested file name, percent-encoded because header values are ASCII.
-const NAME_HEADER: &str = "x-glimmark-name";
+pub(crate) const NAME_HEADER: &str = "x-glimmark-name";
 
-fn body_bytes<'a>(request: &'a Request<'_>) -> Result<&'a [u8], CmdError> {
+pub(crate) fn body_bytes<'a>(request: &'a Request<'_>) -> Result<&'a [u8], CmdError> {
     match request.body() {
         InvokeBody::Raw(bytes) => Ok(bytes),
         InvokeBody::Json(_) => Err(CmdError::new("io", "expected the file contents as raw bytes")),

@@ -40,10 +40,13 @@ server, no sign-in and no Google API keys, so there is nothing to host and nothi
    conflict-free: the same set of files always gives the same result, in any order, so two devices
    highlighting offline never lose anything and you are never asked to resolve anything.
 4. PDFs are identified by a hash of their content, not by name or location, so renaming or moving a file
-   keeps its highlights. Your PDFs are never copied into the folder and never rewritten unless you save.
+   keeps its highlights. Your original PDFs are never rewritten unless you save.
 5. Each device also writes a small `library.<device-id>.glimmark.json` listing its PDFs (name, page count,
    where you are). Your other devices show these under **On your other devices**, so a new device knows
    what you have, and opening a PDF there continues from the page you stopped on.
+6. Glimmark also keeps one copy of each PDF in the folder, `pdf.<pdf-fingerprint>.glimmark.pdf`, so a
+   device that never had the PDF can open it from there. Every device agrees on the name, so each PDF is
+   uploaded once. Turn this off on the sync card if you would rather keep PDFs out of the folder.
 
 The same idea works with any folder-syncing service (Dropbox, OneDrive, Syncthing), because Glimmark only
 needs a folder. Details: [docs/01-architecture.md](docs/01-architecture.md).

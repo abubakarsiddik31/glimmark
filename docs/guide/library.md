@@ -14,7 +14,8 @@ number of highlights.
 - A PDF dropped while you are reading joins the library without closing the document you have open.
 - A password-protected PDF asks for its password. A damaged file, or one that is not a PDF, says so.
 
-Glimmark stores the PDF in your browser on this device. It is not copied into your sync folder.
+Glimmark stores the PDF on this device. With a sync folder chosen, it also puts one copy of the PDF in
+that folder so your other devices can open it (see [sync folder](/guide/sync-folder#copies-of-your-pdfs)).
 
 ## Find a document
 
