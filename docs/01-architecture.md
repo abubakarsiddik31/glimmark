@@ -12,7 +12,7 @@ glimmark/
 ├─ apps/
 │  ├─ web/        Vite + React PWA (the reference host)
 │  ├─ mobile/     Capacitor shell → Android (APK/AAB)
-│  └─ windows/    Tauri 2 shell → Windows installer (NSIS)
+│  └─ windows/    Tauri 2 shell → Windows installer (NSIS) and macOS .app/.dmg
 ├─ packages/
 │  ├─ core/       Pure TypeScript: data model, merge, sync engine, folder storage. No React.
 │  ├─ viewer/     PDF.js wrapper: render pages, text layer, highlight overlay, fingerprinting
@@ -36,6 +36,7 @@ apps that users already have do the syncing:
 | Device                 | How the Drive folder is reached                                                            | Setup for the user                                            |
 | ---------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
 | Windows                | Google Drive for desktop mounts Drive as a drive letter (e.g. `G:\My Drive\Glimmark`)      | Install Drive for desktop (free), pick the folder in Glimmark |
+| macOS                  | Google Drive for desktop is a File Provider under `~/Library/CloudStorage/GoogleDrive-…`   | Install Drive for desktop (free), pick the folder in Glimmark |
 | Android                | The Drive app is a _document provider_ in Android's file picker (Storage Access Framework) | Pick a Drive folder in the system picker                      |
 | Web (desktop Chromium) | File System Access API on the Drive-for-desktop folder                                     | Pick the folder                                               |
 
@@ -61,7 +62,7 @@ interface FolderAdapter {
 }
 ```
 
-Implementations: `FileSystemAccessFolder` (web), a native folder behind Tauri commands (Windows,
+Implementations: `FileSystemAccessFolder` (web), a native folder behind Tauri commands (Windows and macOS,
 `apps/windows`: the path is remembered, nothing is asked after a restart, writes are atomic), a Storage Access Framework adapter
 (Android, `apps/mobile/src/saf`, written and unit-tested but not yet run on a device), and in-memory fakes
 for tests.
@@ -158,7 +159,7 @@ sharing and account security. Optional end-to-end encryption of the JSON files i
   Per-document view settings (zoom, layout, rotation) are kept in `localStorage`.
 - A failed write (for example a full device) is reported to the reader; edits stay in memory and the
   save is retried. PDF.js, the reader and pdf-lib load only when needed, so the first script is small.
-- Android and Windows bundle the app locally; the web build uses a service worker for the app shell.
+- Android, Windows and macOS bundle the app locally; the web build uses a service worker for the app shell.
 - Local state is the source of truth for the UI; sync is a background reconciliation.
 
 ## Highlight rendering and anchoring
@@ -222,9 +223,9 @@ onto the page. The original file is never changed. Print uses the same copy.
 | `core` merge, sync, folder storage | Vitest, convergence tests over many orderings, in-memory fake folder |
 | UI components                      | Vitest + Testing Library                                             |
 | E2E (web)                          | Playwright                                                           |
-| Android / Windows                  | Manual smoke checklist per release                                   |
+| Android / Windows / macOS          | Manual smoke checklist per release                                   |
 
 ## CI/CD
 
 GitHub Actions: `pnpm install` → `typecheck`, `test`, web `build`. Release workflows later:
-web → static hosting, Android → signed AAB artifact, Windows → `tauri build` NSIS artifact (`.github/workflows/windows.yml`).
+web → static hosting, Android → signed AAB artifact, Windows → `tauri build` NSIS artifact (`.github/workflows/windows.yml`), macOS → `tauri build` `.dmg` artifact (`.github/workflows/macos.yml`).

@@ -83,8 +83,7 @@ Status by platform:
 | Windows  | Tauri 2 app with a native sync folder, Open with Glimmark and an NSIS installer. Built, unit-tested, and driven through its main flows on one Windows 11 PC; **not yet tried on a clean machine or with a real Google Drive folder**. See the [checklist](apps/windows/README.md). |
 | macOS    | The same Tauri app built for the Mac: a native sync folder in Google Drive, Open With in Finder, printing through Preview. CI builds an unsigned Apple Silicon `.dmg` ([how to open it](apps/windows/README.md#install-on-a-mac)); tried from source on one Mac.                   |
 
-Planned: export highlights as CSV or JSON, tags and bookmarks, search across all highlights. See the
-[roadmap](docs/02-roadmap.md).
+What comes next is on the [roadmap](docs/02-roadmap.md).
 
 | Library and sync folder                                                      | Highlights panel                                                          |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |

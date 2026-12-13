@@ -5,7 +5,7 @@ description: Every keyboard shortcut in the Glimmark reader.
 
 # Keyboard shortcuts
 
-Press `?` in the reader to show this list.
+Press `?` in the reader to show this list. On a Mac, use `Cmd` wherever this page says `Ctrl`.
 
 ## Move around
 
@@ -49,10 +49,10 @@ Press `?` in the reader to show this list.
 | `?`        | Show the shortcut list            |
 | `Esc`      | Back to the library               |
 
-## Windows app only
+## Windows and Mac apps only
 
-| Keys       | Action              |
-| ---------- | ------------------- |
-| `Ctrl` `O` | Open a PDF          |
-| `Ctrl` `W` | Back to the library |
-| `F11`      | Full screen         |
+| Keys       | Action                                                      |
+| ---------- | ----------------------------------------------------------- |
+| `Ctrl` `O` | Open a PDF                                                  |
+| `Ctrl` `W` | Back to the library                                         |
+| `F11`      | Full screen (on a Mac, `Ctrl` `Cmd` `F` or the Window menu) |
