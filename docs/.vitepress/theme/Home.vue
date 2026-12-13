@@ -540,7 +540,8 @@ onMounted(() => {
               <li><b>Download</b> the app for your device above, or open the web app.</li>
               <li><b>Add a PDF</b>, select some text and pick a color.</li>
               <li>
-                <b>Choose a folder</b> in Google Drive. Your other devices show the same marks.
+                <b>Choose a folder</b> in Google Drive. This needs Google Drive for desktop (or the
+                Drive app) installed and signed in. Your other devices then show the same marks.
               </li>
             </ol>
             <p class="muted gm-dl-note">

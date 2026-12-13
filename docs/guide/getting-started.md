@@ -14,7 +14,8 @@ shows the same marks.
 1. **Get the app.** Open the [Glimmark home page](/) and press the download button. It picks the right
    file for your device. Or skip the install and [open the web app](https://abubakarsiddik31.github.io/glimmark/app/).
 2. **Add a PDF**, select some text and pick a color.
-3. **Sync** (optional): choose a folder inside Google Drive. Your other devices show the same marks.
+3. **Sync** (optional): install [Google Drive for desktop](https://www.google.com/drive/download/) (or the
+   Drive app on Android), then choose a folder inside it. Your other devices show the same marks.
 
 Want a guided tour? Watch the demo or follow the [step-by-step walkthrough](/guide/walkthrough).
 

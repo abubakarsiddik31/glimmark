@@ -33,6 +33,15 @@ All your marks are listed in the Highlights panel (the speech-bubble button at t
 
 ## 3. Sync to your other devices
 
+**Before you start:** Glimmark saves your marks into a folder, and a sync app keeps that folder up to
+date. Install one on each device first, and sign in:
+
+- **Windows and Mac:** [Google Drive for desktop](https://www.google.com/drive/download/). Dropbox, OneDrive or Syncthing work too.
+- **Android:** the Google Drive app.
+- **iPhone and iPad:** no app yet, so these can't sync.
+
+Skip this step if you only use one device.
+
 1. On the library screen, press **Choose folder** in the Sync folder card.
 2. Pick a folder inside Google Drive (any folder that your sync service keeps up to date also works).
 3. Do the same on your other devices, choosing the same folder.
