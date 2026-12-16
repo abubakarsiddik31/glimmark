@@ -86,6 +86,8 @@ interface Props {
 
 const clampScale = (s: number) => Math.min(5, Math.max(0.25, Math.round(s * 100) / 100));
 const coarsePointer = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
+/** A stylus is hovering over or touching the page. Its selections have no finger-sized handles. */
+const penNear = () => !!document.querySelector(".gm-doc[data-pen]");
 
 export function ReaderScreen({
   storage,
@@ -638,7 +640,7 @@ export function ReaderScreen({
     return () => document.removeEventListener("keydown", listener);
   }, []);
 
-  function onAnnotationClick(id: string | undefined) {
+  function onAnnotationClick(id: string | undefined, pointerType?: string) {
     if (id) {
       setActiveId(id);
       setPanel(true);
@@ -647,8 +649,9 @@ export function ReaderScreen({
     } else {
       setActiveId(undefined);
       if (focusMode) setFocusMode(false);
-      // On a touch screen a tap on the page hides or brings back the bars.
-      else if (coarsePointer()) setImmersive((on) => !on);
+      // On a touch screen a tap on the page hides or brings back the bars. A pen tap is usually
+      // a missed selection or a click-to-deselect, so it leaves the bars alone.
+      else if (coarsePointer() && pointerType !== "pen") setImmersive((on) => !on);
     }
   }
 
@@ -856,7 +859,7 @@ export function ReaderScreen({
         <SelectionToolbar
           selection={selection}
           color={highlightColor}
-          touch={coarsePointer()}
+          touch={coarsePointer() && !penNear()}
           onMark={(kind, color) => mark(kind, color, selection)}
           onCopy={copySelection}
         />
