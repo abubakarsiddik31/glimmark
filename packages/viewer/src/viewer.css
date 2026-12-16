@@ -14,6 +14,15 @@
   touch-action: pan-x pan-y;
 }
 
+/*
+ * With a stylus near, a drag must select text rather than scroll the page. The browser decides
+ * this when the pen touches down, so it is switched on while the pen hovers. Fingers scroll as
+ * soon as the pen is lifted away.
+ */
+.gm-doc[data-pen] {
+  touch-action: none;
+}
+
 .gm-doc[data-layout="two"] {
   display: grid;
   grid-template-columns: repeat(2, max-content);

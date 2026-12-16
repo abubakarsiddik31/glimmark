@@ -212,6 +212,8 @@ function PageViewImpl({
 
   function onToolDown(e: React.PointerEvent) {
     if (e.button !== 0 && e.pointerType === "mouse") return;
+    // Palm rejection: while a pen is near, a finger or palm resting on the glass draws nothing.
+    if (e.pointerType === "touch" && wrapper.current?.closest(".gm-doc[data-pen]")) return;
     if (tool === "draw") {
       e.currentTarget.setPointerCapture(e.pointerId);
       setLive([toDisplayed(e)]);

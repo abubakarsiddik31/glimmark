@@ -32,8 +32,8 @@ export interface DocumentViewProps {
   /** Ctrl+wheel or a pinch asks for this scale. */
   onZoomTo(scale: number): void;
   onSelection(selection: SelectionInfo | null): void;
-  /** A click on an annotation, or on blank page (undefined). */
-  onAnnotationClick(id: string | undefined): void;
+  /** A click on an annotation, or on blank page (undefined), and what made it: mouse, touch or pen. */
+  onAnnotationClick(id: string | undefined, pointerType?: string): void;
 }
 
 const GAP = 16;
@@ -244,6 +244,30 @@ export function DocumentView({
     };
   }, [root, rotation, onSelection]);
 
+  // A stylus hovers before it touches, so note it early. While one is near, the page stops
+  // treating a drag as a scroll (see `data-pen` in viewer.css) and a drag selects text instead.
+  // The same flag lets the ink tools ignore a resting palm.
+  useEffect(() => {
+    if (!root) return;
+    const near = (e: PointerEvent) => {
+      if (e.pointerType === "pen") root.dataset.pen = "near";
+    };
+    const gone = (e: PointerEvent) => {
+      if (e.pointerType === "pen") delete root.dataset.pen;
+    };
+    root.addEventListener("pointerover", near);
+    root.addEventListener("pointerdown", near);
+    root.addEventListener("pointerleave", gone);
+    root.addEventListener("pointercancel", gone);
+    return () => {
+      root.removeEventListener("pointerover", near);
+      root.removeEventListener("pointerdown", near);
+      root.removeEventListener("pointerleave", gone);
+      root.removeEventListener("pointercancel", gone);
+      delete root.dataset.pen;
+    };
+  }, [root]);
+
   // Ctrl+wheel (also trackpad pinch) and two-finger pinch zoom.
   useEffect(() => {
     if (!root) return;
@@ -329,7 +353,8 @@ export function DocumentView({
     if (tool !== "select" && tool !== "highlight") return;
     if (!document.getSelection()?.isCollapsed) return;
     const pageEl = (e.target as HTMLElement).closest<HTMLElement>("[data-page]");
-    if (!pageEl) return onAnnotationClick(undefined);
+    const pointerType = (e.nativeEvent as PointerEvent).pointerType;
+    if (!pageEl) return onAnnotationClick(undefined, pointerType);
     const page = Number(pageEl.dataset.page);
     const size = sizes[page] ?? first;
     const rect = pageEl.getBoundingClientRect();
@@ -340,7 +365,7 @@ export function DocumentView({
     const hit = [...(byPage.get(page) ?? [])]
       .reverse()
       .find((a) => hitTestAnnotation(a, at, 0.01, size.h / size.w));
-    onAnnotationClick(hit?.id);
+    onAnnotationClick(hit?.id, pointerType);
   }
 
   return (
